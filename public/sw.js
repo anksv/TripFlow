@@ -5,10 +5,10 @@
 // - Leaflet and the fonts from their CDNs: cache first (they never change at a given version).
 // - Map data and tiles are not touched here; the planner caches map data itself (lib/browserCache.js).
 
-const SHELL = 'tripflow-shell-v5';
+const SHELL = 'tripflow-shell-v6';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'placeSearch.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'lib/browserCache.js', 'lib/geo.js', 'lib/i18n.js', 'lib/openingHours.js', 'lib/osm.js', 'lib/places.js', 'lib/placeSearch.js',
   'lib/planner.js', 'lib/transport.js', 'lib/trip.js',
 ];
