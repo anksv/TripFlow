@@ -4,7 +4,7 @@
 // Optional URL parameters: ?overpass=<endpoint>[,<endpoint>...] to use other Overpass servers,
 // ?radius=<km> to change how far from the centre sights are searched.
 
-import { planTrip, InputError } from './lib/trip.js';
+import { planTrip, loadDay, InputError } from './lib/trip.js';
 import { configure } from './lib/osm.js';
 import { PREFERENCES } from './lib/places.js';
 import { browserCache } from './lib/browserCache.js';
@@ -24,7 +24,7 @@ const hotelSearch = attachHotelSearch(form.elements.hotel, document.getElementBy
 const errorEl = document.getElementById('error');
 const result = document.getElementById('result');
 const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', travel: '➜', visit: '📍', lunch: '🍽️', dinner: '🍷', nightlife: '🌙', note: 'ℹ️' };
-const MODE = { walk: '🚶', rail: '🚇', tram: '🚊', bus: '🚌', taxi: '🚕' };
+const MODE = { walk: '🚶', rail: '🚇', tram: '🚊', bus: '🚌', taxi: '🚕', transit: '🚇' };
 const COLORS = ['#ff6b4a', '#2563eb', '#0f9d8a', '#a855f7', '#e11d74', '#d97706', '#0891b2'];
 const PREF_ICONS = { famous: '⭐', museums: '🏛️', history: '🏰', hidden: '💎', nature: '🌳', religious: '⛪', markets: '🧺', nightlife: '🍸' };
 const PREF_COLORS = { famous: '#f59e0b', museums: '#8b5cf6', history: '#d97706', hidden: '#06b6d4', nature: '#10b981', religious: '#6366f1', markets: '#f97316', nightlife: '#ec4899' };
@@ -44,6 +44,9 @@ try {
 let map;
 let layer;
 let plan;
+let shownDay = 0;
+// Days whose transport and restaurants are being fetched, or failed: day index -> 'loading' | 'error'
+let dayState = new Map();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (href, text) => (href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>` : '');
@@ -115,7 +118,8 @@ async function runPlan(data, { scroll = true, message = t('ui.starting') } = {})
       lang: language(),
       onProgress: (message) => { loadingText.textContent = message; },
     });
-    try { localStorage.setItem(LAST_PLAN, JSON.stringify(plan)); } catch { /* too big or blocked: fine */ }
+    dayState = new Map();
+    savePlan();
     renderPlan({ scroll });
   } catch (err) {
     console.error(err); // the technical reason (which server, which status) stays in the console
@@ -131,11 +135,66 @@ async function runPlan(data, { scroll = true, message = t('ui.starting') } = {})
 
 // ---------- result ----------
 
+function savePlan() {
+  try { localStorage.setItem(LAST_PLAN, JSON.stringify(plan)); } catch { /* too big or blocked: fine */ }
+}
+
+/**
+ * The first plan has rough travel times and no restaurants; a day's real connections and meal tips
+ * are fetched when its tab is opened (one small query instead of the whole city at once).
+ */
+async function ensureDay(i) {
+  const day = plan?.days[i];
+  if (!day?.pending || !plan.basis || dayState.has(i)) return; // done, loading, or failed (until Try again)
+  const forPlan = plan;
+  dayState.set(i, 'loading');
+  markTab(i);
+  try {
+    const loaded = await loadDay(forPlan, i, { lang: language() });
+    if (plan !== forPlan) return; // a new plan was made meanwhile
+    plan.days[i] = loaded;
+    dayState.delete(i);
+    const small = document.querySelector(`#day-tabs button[data-day="${i}"] small`);
+    if (small) small.textContent = loaded.title; // the sight count may have changed
+    savePlan();
+  } catch (err) {
+    console.error(err); // which server, which status
+    if (plan !== forPlan) return;
+    dayState.set(i, 'error');
+  }
+  markTab(i);
+  renderSummary();
+  if (shownDay === i) showDay(i);
+}
+
+function markTab(i) {
+  const tab = document.querySelector(`#day-tabs button[data-day="${i}"]`);
+  if (tab) tab.classList.toggle('loading', dayState.get(i) === 'loading');
+}
+
 function renderPlan({ scroll = true } = {}) {
   result.hidden = false;
+  renderSummary();
+  document.getElementById('day-tabs').innerHTML = plan.days
+    .map((d, i) => `<button role="tab" data-day="${i}" style="--c:${COLORS[i % COLORS.length]}">
+        <strong>${esc(t('ui.dayN', { n: i + 1 }))}</strong><span>${esc(d.weekday)}, ${esc(fmtDate(d.date))}</span><small>${esc(d.title)}</small></button>`)
+    .join('');
+  document.querySelectorAll('#day-tabs button').forEach((b) => b.addEventListener('click', () => showDay(Number(b.dataset.day))));
+  plan.days.forEach((_, i) => markTab(i));
+
+  document.getElementById('extras').innerHTML = plan.unplanned.length
+    ? `<h3>${esc(t('ui.alsoWorth'))}</h3><ul class="extras">${plan.unplanned
+      .map((p) => `<li class="card"><strong>${esc(p.name)}</strong><span class="muted">${esc(p.category)}</span>${link(p.mapsUrl, t('ui.directions'))}</li>`).join('')}</ul>`
+    : '';
+  showDay(0);
+  if (scroll) result.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderSummary() {
   const count = (kinds) => plan.days.reduce((n, d) => n + d.steps.filter((s) => kinds.includes(s.kind)).length, 0);
   const travel = plan.days.reduce((n, d) => n + d.travelMinutes, 0);
-  const stat = (value, label) => `<div class="stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+  const rough = plan.days.some((d) => d.pending);
+  const stat = (value, label, title = '') => `<div class="stat"${title ? ` title="${esc(title)}"` : ''}><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
   document.getElementById('summary').innerHTML = `
     <div>
       <p class="eyebrow">${esc(t('ui.tripTo'))}</p>
@@ -146,22 +205,9 @@ function renderPlan({ scroll = true } = {}) {
       ${stat(plan.days.length, t('ui.days', { n: plan.days.length }))}
       ${stat(count(['visit']), t('ui.sights'))}
       ${stat(count(['lunch', 'dinner']), t('ui.meals'))}
-      ${stat(`${Math.floor(travel / 60)}h${String(travel % 60).padStart(2, '0')}`, t('ui.gettingAround'))}
+      ${stat(`${rough ? '≈ ' : ''}${Math.floor(travel / 60)}h${String(travel % 60).padStart(2, '0')}`, t('ui.gettingAround'), rough ? t('ui.roughTotal') : '')}
     </div>
     ${plan.warnings.length ? `<div class="warnings">${plan.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}</div>` : ''}`;
-
-  document.getElementById('day-tabs').innerHTML = plan.days
-    .map((d, i) => `<button role="tab" data-day="${i}" style="--c:${COLORS[i % COLORS.length]}">
-        <strong>${esc(t('ui.dayN', { n: i + 1 }))}</strong><span>${esc(d.weekday)}, ${esc(fmtDate(d.date))}</span><small>${esc(d.title)}</small></button>`)
-    .join('');
-  document.querySelectorAll('#day-tabs button').forEach((b) => b.addEventListener('click', () => showDay(Number(b.dataset.day))));
-
-  document.getElementById('extras').innerHTML = plan.unplanned.length
-    ? `<h3>${esc(t('ui.alsoWorth'))}</h3><ul class="extras">${plan.unplanned
-      .map((p) => `<li class="card"><strong>${esc(p.name)}</strong><span class="muted">${esc(p.category)}</span>${link(p.mapsUrl, t('ui.directions'))}</li>`).join('')}</ul>`
-    : '';
-  showDay(0);
-  if (scroll) result.scrollIntoView({ behavior: 'smooth' });
 }
 
 function legHtml(leg) {
@@ -170,7 +216,8 @@ function legHtml(leg) {
     ${note ? `<span class="muted">${esc(note)}</span>` : ''} ${link(leg.mapsUrl, t('ui.liveDirections'))}</div>`;
 }
 
-function placesHtml(list, emptyText) {
+function placesHtml(list, emptyText, pending) {
+  if (pending) return `<p class="muted">${esc(t('ui.loadingPlaces'))}</p>`;
   if (!list || !list.length) return `<p class="muted">${esc(emptyText)}</p>`;
   return `<ul class="places">${list.map((r) => `<li>
       <strong>${esc(r.name)}</strong>
@@ -180,7 +227,7 @@ function placesHtml(list, emptyText) {
     </li>`).join('')}</ul>`;
 }
 
-function stepHtml(s) {
+function stepHtml(s, pending) {
   const time = `<time>${esc(s.time)}${s.endTime && s.kind !== 'travel' ? `<small>${esc(t('ui.until', { time: s.endTime }))}</small>` : ''}</time>`;
   if (s.kind === 'travel') {
     return `<li class="step travel"><span class="dot">${MODE[s.leg.kind || s.leg.mode] || '➜'}</span>${time}<div class="body">${legHtml(s.leg)}</div></li>`;
@@ -197,13 +244,14 @@ function stepHtml(s) {
     const links = [link(s.website, `${t('ui.website')} ↗`), link(wikiUrl(s.wikipedia), 'Wikipedia ↗')].filter(Boolean).join('');
     if (links) body += `<div class="links">${links}</div>`;
   }
-  if (s.kind === 'lunch' || s.kind === 'dinner') body += placesHtml(s.restaurants, t('ui.noRestaurants'));
-  if (s.kind === 'nightlife') body += placesHtml(s.venues, t('ui.noBars'));
+  if (s.kind === 'lunch' || s.kind === 'dinner') body += placesHtml(s.restaurants, t('ui.noRestaurants'), pending);
+  if (s.kind === 'nightlife') body += placesHtml(s.venues, t('ui.noBars'), pending);
   if (s.note) body += `<div class="muted" style="margin-top:4px">${esc(s.note)}</div>`;
   return `<li class="step ${esc(s.kind)}"><span class="dot">${esc(dot)}</span>${time}<div class="body">${body}</div></li>`;
 }
 
 function showDay(i) {
+  shownDay = i;
   const day = plan.days[i];
   document.querySelectorAll('#day-tabs button').forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.day) === i)));
   const sights = day.steps.filter((s) => s.kind === 'visit').length;
@@ -211,8 +259,14 @@ function showDay(i) {
     <span class="muted">${day.window ? `<span>🕘 ${esc(t('ui.sightseeing', { window: day.window }))}</span><span>📍 ${esc(t('ui.sightCount', { n: sights }))}</span><span>🚇 ${esc(t('ui.travelMin', { n: day.travelMinutes }))}</span>` : ''}</span></li>`;
   const timeline = document.getElementById('timeline');
   timeline.style.setProperty('--c', COLORS[i % COLORS.length]);
-  timeline.innerHTML = header + day.steps.map(stepHtml).join('');
+  const state = day.pending && plan.basis ? dayState.get(i) || 'loading' : null;
+  const notice = state === 'error'
+    ? `<li class="day-note error"><span>${esc(t('ui.dayError'))}</span><button type="button" class="retry">${esc(t('ui.retry'))}</button></li>`
+    : state ? `<li class="day-note"><span class="spinner" aria-hidden="true"></span><span>${esc(t('ui.dayLoading'))}</span></li>` : '';
+  timeline.innerHTML = header + notice + day.steps.map((s) => stepHtml(s, Boolean(state))).join('');
+  timeline.querySelector('.retry')?.addEventListener('click', () => { dayState.delete(i); showDay(i); });
   drawMap(day, COLORS[i % COLORS.length]);
+  ensureDay(i);
 }
 
 // ---------- map ----------

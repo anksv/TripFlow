@@ -269,6 +269,30 @@ input:focus, select:focus { outline: none; border-color: var(--brand); backgroun
 .day-head { padding: 16px 0 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .day-head h3 { font-family: var(--display); font-size: 24px; margin: 0 0 4px; }
 .day-head .muted { display: flex; gap: 14px; flex-wrap: wrap; }
+.day-note {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; padding: 10px 14px;
+  border-radius: 12px; font-size: 14px; color: var(--ink);
+  background: color-mix(in srgb, var(--c, var(--violet)) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--c, var(--violet)) 35%, transparent);
+}
+.day-note.error { background: color-mix(in srgb, var(--coral) 10%, var(--card)); border-color: color-mix(in srgb, var(--coral) 45%, transparent); }
+.day-note span:not(.spinner) { flex: 1 1 240px; }
+.day-note .retry {
+  border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; color: #fff;
+  background: linear-gradient(135deg, #f97316, #f43f5e 55%, #c026d3);
+}
+.spinner {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--c, var(--violet)) 30%, transparent); border-top-color: var(--c, var(--violet));
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#day-tabs button.loading::after {
+  content: ""; position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--c); animation: pulse 1s ease-in-out infinite alternate;
+}
+@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .spinner, #day-tabs button.loading::after { animation: none; } }
 
 .step { position: relative; display: grid; grid-template-columns: 44px 78px 1fr; gap: 10px; padding: 10px 0; }
 .step::before { /* the vertical line through all dots */

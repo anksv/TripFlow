@@ -2,7 +2,7 @@
 // Scenario from a real report: hotel 18 km from the centre (Whitefield, Bengaluru), "famous only".
 import test from 'node:test';
 import assert from 'node:assert';
-import { planTrip } from '../lib/trip.js';
+import { planTrip, loadDay } from '../lib/trip.js';
 
 const CENTRE = { lat: 12.97, lon: 77.59 };
 const HOTEL = { lat: 12.97, lon: 77.759 }; // ~18 km east
@@ -21,6 +21,10 @@ const SIGHTS = [
   el(8, 12.972, 77.765, { name: 'Lake Viewpoint', tourism: 'viewpoint' }),
 ];
 const SITELINKS = { Q1: 30, Q2: 25, Q3: 22, Q4: 12, Q5: 9, Q6: 15, Q7: 1 };
+const RESTAURANTS = [
+  el(200, 12.9702, 77.7595, { name: 'Hotel Curry House', amenity: 'restaurant', cuisine: 'indian', opening_hours: 'Mo-Su 11:00-23:00' }),
+  el(201, 12.9505, 77.5855, { name: 'Garden Cafe', amenity: 'restaurant', cuisine: 'cafe' }),
+];
 const STOPS = [
   el(100, 12.976, 77.59, { name: 'Central', railway: 'station', station: 'subway' }),
   el(101, 12.97, 77.755, { name: 'Hotel Metro', railway: 'station', station: 'subway' }),
@@ -49,8 +53,8 @@ function stubFetch(log) {
     const query = decodeURIComponent(String(init.body).replace(/^data=/, ''));
     log.push(query);
     if (query.includes('"tourism"')) return json({ elements: SIGHTS });
-    if (query.includes('public_transport')) return json({ elements: STOPS });
-    return json({ elements: [] }); // restaurants
+    if (query.includes('public_transport')) return json({ elements: [...STOPS, ...RESTAURANTS] }); // one day's data
+    return json({ elements: [] });
   };
 }
 
@@ -65,8 +69,9 @@ test('a hotel far from the centre still gets the centre\'s sights, and "famous o
   const plan = await planTrip({ ...TRIP, prefs: ['famous', 'museums'] });
 
   const sightsQuery = log.find((q) => q.includes('"tourism"'));
-  assert.ok(sightsQuery.includes('around:15000,12.97000,77.59000'), 'searches the city centre');
-  assert.ok(sightsQuery.includes('around:5000,12.97000,77.75900'), 'and the hotel area');
+  assert.ok(sightsQuery.includes('(12.83511,77.45158,13.10489,77.72842)'), 'searches the city centre (15 km)');
+  assert.ok(sightsQuery.includes('(12.92504,77.71286,13.01496,77.80514)'), 'and the hotel area (5 km)');
+  assert.strictEqual(log.length, 1, 'only the sights are fetched up front, no stops or restaurants');
 
   const visits = plan.days.flatMap((d) => d.steps.filter((s) => s.kind === 'visit').map((s) => s.title));
   assert.ok(visits.includes('Botanical Garden') && visits.includes('City Palace'), `centre sights planned: ${visits}`);
@@ -114,4 +119,31 @@ test('a picked hotel position far from the destination is ignored (destination c
   t.mock.method(globalThis, 'fetch', stubFetch([]));
   const plan = await planTrip({ ...TRIP, hotelPoint: { lat: 48.85, lon: 2.35 }, prefs: [] }); // Paris
   assert.deepStrictEqual([plan.hotel.lat, plan.hotel.lon], [HOTEL.lat, HOTEL.lon]); // looked up "Whitefield"
+});
+
+test('a day is loaded on its own: real stops, re-routed, with restaurants', async (t) => {
+  const log = [];
+  t.mock.method(globalThis, 'fetch', stubFetch(log));
+  const plan = await planTrip({ ...TRIP, prefs: ['famous', 'museums'] });
+  assert.ok(plan.days.every((d) => d.pending), 'the first plan is rough');
+  const rough = plan.days[1].steps.filter((s) => s.leg && s.leg.mode !== 'walk');
+  assert.ok(rough.length && rough.every((s) => s.leg.estimated), rough.map((s) => s.leg.text).join(' | '));
+
+  const before = log.length;
+  const day = await loadDay(JSON.parse(JSON.stringify(plan)), 1); // as saved in the browser
+  assert.strictEqual(log.length - before, 1, 'one query for the day');
+  const dayQuery = log.at(-1);
+  assert.ok(dayQuery.includes('"bus_stop"') && dayQuery.includes('"restaurant"'), 'stops and restaurants together');
+  assert.ok(!dayQuery.includes('around:2200'), 'no airport stops on a middle day');
+  assert.ok(!day.pending);
+  const legs = day.steps.filter((s) => s.leg);
+  assert.ok(legs.some((s) => s.leg.mode === 'transit' && s.leg.fromStop), legs.map((s) => s.leg.text).join(' | '));
+  assert.ok(legs.every((s) => !s.leg.estimated));
+  const dinner = day.steps.find((s) => s.kind === 'dinner');
+  assert.deepStrictEqual(dinner.restaurants.map((r) => r.name), ['Hotel Curry House']);
+  assert.strictEqual(dinner.mealMinute, undefined);
+
+  // The arrival day also looks for stops around the airport.
+  await loadDay(plan, 0);
+  assert.ok(log.at(-1).includes('around:2200,13.20000,77.71000'));
 });

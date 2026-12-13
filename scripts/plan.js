@@ -5,7 +5,7 @@
 // Env: OVERPASS_URL (comma-separated endpoints), SEARCH_RADIUS_KM, PLAN_LANG (en or de, default en).
 import fs from 'node:fs';
 import { configure } from '../lib/osm.js';
-import { planTrip } from '../lib/trip.js';
+import { planTrip, loadDay } from '../lib/trip.js';
 import { fileCache } from './fileCache.js';
 
 const [file, flag] = process.argv.slice(2);
@@ -19,6 +19,12 @@ const plan = await planTrip(JSON.parse(fs.readFileSync(file, 'utf8')), {
   lang: process.env.PLAN_LANG || 'en',
   onProgress: (m) => console.error(m),
 });
+// The page loads each day's transport and restaurants when its tab is opened; here, all of them.
+for (let i = 0; i < plan.days.length; i++) {
+  console.error(`Day ${i + 1}: public transport and restaurants…`);
+  plan.days[i] = await loadDay(plan, i);
+}
+delete plan.basis;
 
 if (flag === '--json') {
   console.log(JSON.stringify(plan, null, 2));

@@ -152,6 +152,18 @@ time spent getting around), then a tab per day with a timeline next to a map. On
 are numbered pins in the day's colour joined by the route, the hotel and the airport or station are
 violet pins, and suggested restaurants are amber dots. On a phone, the timeline and map stack.
 
+The plan comes in two steps, so you are not kept waiting for the whole city's map data:
+
+1. **Create my itinerary** fetches only the sights and shows every day straight away. Travel
+   times are rough estimates from distance, and the restaurant tips are still missing.
+2. **Each day fills in when you open its tab** (day 1 at once): one small search for that day's
+   metro, tram and bus stops and its restaurants. The day is then re-ordered with the real
+   connections (a sight that no longer fits may drop out), and the lunch, dinner and evening tips
+   appear. A loaded day is saved, so opening it again is instant. If the map service is busy, that
+   day keeps its rough times and shows a **Try again** button; the other days are not affected.
+
+Until every day has been opened, the "getting around" total in the banner is marked **≈**.
+
 - **Arrival day**: arrive at the airport/station → transfer to the hotel → check in → sights with
   what time is left.
 - **Each day**: the time to leave the hotel (later if the first sight opens later), each sight with
@@ -207,6 +219,8 @@ and timetable.
 6. **Travel times** (`lib/transport.js`): under 1.2 km you walk; otherwise the best of metro/train,
    tram or bus with a stop within ~900 m of both ends (2 km at an airport/station), estimated from
    distance, typical speed, waiting and walking to the stops. No stop nearby and too far to walk: taxi.
+   Steps 4–5 first run with a rough ride time (20 km/h plus 16 min walking and waiting); each day
+   is routed again with real stops when it is loaded (`loadDay` in `lib/trip.js`).
 7. **Restaurants** within 800 m of each lunch spot and 1.2 km of the hotel for dinner (bars and
    clubs within 1.5 km for "Nightlife"), preferring places open at that time, with a listed cuisine,
    and different cuisines.
@@ -218,13 +232,19 @@ OpenStreetMap (Nominatim, Overpass, map tiles), Wikidata, and [Photon](https://p
 the destination and hotel dropdowns (Nominatim does not allow search-as-you-type). Photon answers in
 English or German with the page; when it is down, the destination and hotel are plain text fields.
 Each visitor's own connection fetches the data, so there is no shared server for the services to
-rate-limit. Answers are cached in the
-browser (Cache Storage) for 14 days, so the first plan for a city takes a minute or two and later
-ones are instant. Clear the site's data in the browser to re-fetch a city.
+rate-limit. Answers are cached in the browser (Cache Storage) for 14 days, so a city that was
+planned before opens at once. Clear the site's data in the browser to re-fetch a city.
 
-The public Overpass servers are often busy and may refuse a network outright (e.g. a shared office
-IP). The app tries several servers in turn. If none work, wait and retry, or use another server
-with the `overpass` URL parameter below.
+How long a new plan takes depends mostly on how busy the public Overpass servers are; on a busy
+one, even a small query can wait 30–45 s for its turn. Searching a box instead
+of a circle cuts the work for a big city by more than half (Rome's sights: 41 s instead of 112 s on a
+busy server). The app asks the servers in turn: the next one as soon as one fails, or after 12 s if
+it is only slow (the first answer wins), and once more after a short pause if all of them refused
+straight away. The sights search gives up after 60 s, a day's search after 30 s.
+
+Overpass servers may also refuse a network outright: overpass-api.de permanently bans some shared
+addresses (e.g. an office network), and then only the other servers are tried. If none work, wait
+and retry, or use another server with the `overpass` URL parameter below.
 
 These free services are fine for personal and low traffic. For an app with many users, switch to a
 paid provider of tiles and Overpass/geocoding (MapTiler, Stadia, Geoapify and others have free
@@ -247,8 +267,8 @@ e.g. `https://anksv.github.io/TripFlow/?radius=8`. For `npm start`: `PORT`, `NO_
 ```
 server.js              Local static server, same layout as GitHub Pages (public/ at /, lib/ at /lib/)
 lib/                   The planner: ES modules that run unchanged in the browser and in Node
-lib/trip.js            Request validation and the whole pipeline (geocode → fetch → plan → restaurants)
-lib/osm.js             Nominatim, Overpass and Wikidata clients, with a pluggable cache
+lib/trip.js            Request validation; planTrip (geocode → sights → rough plan) and loadDay (one day's stops, routes, restaurants)
+lib/osm.js             Nominatim, Overpass (server fallback, timeouts) and Wikidata clients, with a pluggable cache
 lib/browserCache.js    That cache in the browser (Cache Storage)
 lib/places.js          OSM element → sight: category, visit length, default hours, score
 lib/openingHours.js    Parser for OSM opening_hours
