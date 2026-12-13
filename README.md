@@ -71,7 +71,7 @@ URL are still forwarded by GitHub.
 
 **In the phone's browser** (Safari, Chrome, Samsung Internet, Firefox) the page has its own phone
 layout: the form is one column with fields big enough to tap (and 16 px text, so the iPhone does not
-zoom in on a field), the *Plan my trip* button stays at the bottom of the screen while you fill in
+zoom in on a field), the *Create my itinerary* button stays at the bottom of the screen while you fill in
 the form, the day tabs swipe sideways, and the map sits under the timeline. It keeps clear of the
 iPhone's notch and home bar.
 
@@ -127,6 +127,11 @@ German one with the same placeholders. To add a language, add a list there and a
   Bergen, Bermuda, Bergamo… Pick one with a tap, or with the arrow keys and Enter. Picking a country
   (e.g. Germany) keeps it as a filter above the field, so the list then shows only its cities; ✕ or
   Backspace removes it. You can still type any place without using the list.
+- The hotel field has the same kind of dropdown, for hotels, hostels, guest houses, apartments and
+  neighbourhoods in and around the chosen city: "termini" in Rome lists the hotels by Termini
+  station, "traste" the Trastevere area and the hotels there. It only searches once a destination is
+  filled in. A picked hotel or area is planned from its exact position on the map, so it can't be
+  mistaken for a same-named place; typing your own text still works and is looked up by name.
 - When you arrive and leave, and whether at an airport, train station or bus station (optionally
   which one, e.g. "LIS" or "Santa Apolónia"; blank means the city's main one)
 - What you like: famous places only, museums & galleries, monuments & history, hidden gems, parks &
@@ -193,8 +198,8 @@ and timetable.
 
 Everything comes from free, public services, called directly from the visitor's browser:
 OpenStreetMap (Nominatim, Overpass, map tiles), Wikidata, and [Photon](https://photon.komoot.io) for
-the destination dropdown (Nominatim does not allow search-as-you-type). Photon answers in English or
-German with the page; when it is down, the destination is a plain text field. Each visitor's own connection fetches
+the destination and hotel dropdowns (Nominatim does not allow search-as-you-type). Photon answers in English or
+German with the page; when it is down, the destination and hotel are plain text fields. Each visitor's own connection fetches
 the data, so there is no shared server for the services to rate-limit. Answers are cached in the
 browser (Cache Storage) for 14 days, so the first plan for a city takes a minute or two and later
 ones are instant. Clear the site's data in the browser to re-fetch a city.
@@ -233,11 +238,11 @@ lib/transport.js       Walk / transit / taxi time estimates and nearest stops
 lib/planner.js         Day windows, clustering, routing (insertion + 2-opt), timeline
 lib/geo.js             Distances, dates and times
 lib/i18n.js            English and German texts, language choice
-lib/placeSearch.js     City and country suggestions as you type (Photon), ranked
+lib/placeSearch.js     Suggestions as you type (Photon): cities and countries; hotels and areas near a city
 public/index.html      Page structure: hero, 3-step form, result area
 public/style.css       All styling (hero, form cards, timeline, map pins, mobile layout)
 public/app.js          Form, language and theme switches, install button, runs the planner, renders the plan and map
-public/placeSearch.js  The destination dropdown: keyboard, touch, country filter
+public/placeSearch.js  The destination and hotel dropdowns: keyboard, touch, country filter
 public/sw.js           Service worker: keeps the site's files for offline use
 public/manifest.webmanifest, public/icons/   Install-as-app name, colours and icons
 scripts/plan.js        Plan from the terminal (scripts/fileCache.js: data/cache/ on disk)

@@ -78,7 +78,8 @@
             <ul id="dest-list" class="suggestions" hidden></ul></span>
         </label>
         <label><span data-i18n="ui.hotel">Hotel</span> <small data-i18n="ui.hotelHint">name, address, or just the area</small>
-          <span class="field"><span class="field-icon">🏨</span><input name="hotel" required data-i18n-ph="ui.hotelPh" placeholder="Baixa" autocomplete="off" autocapitalize="words" enterkeyhint="next"></span>
+          <span class="field combo"><span class="field-icon">🏨</span><input id="hotel" name="hotel" required data-i18n-ph="ui.hotelPh" placeholder="Baixa" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">
+            <ul id="hotel-list" class="suggestions" hidden></ul></span>
         </label>
       </section>
 
@@ -124,7 +125,7 @@
       </section>
 
       <div class="actions">
-        <button type="submit" class="cta"><span data-i18n="ui.cta">Plan my trip</span> <span aria-hidden="true">→</span></button>
+        <button type="submit" class="cta"><span data-i18n="ui.cta">Create my itinerary</span> <span aria-hidden="true">→</span></button>
         <p class="error" id="error" role="alert"></p>
       </div>
     </form>

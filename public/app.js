@@ -9,7 +9,7 @@ import { configure } from './lib/osm.js';
 import { PREFERENCES } from './lib/places.js';
 import { browserCache } from './lib/browserCache.js';
 import { t, setLanguage, language, pickLanguage, LANGUAGES } from './lib/i18n.js';
-import { attachPlaceSearch } from './placeSearch.js';
+import { attachDestinationSearch, attachHotelSearch } from './placeSearch.js';
 
 const params = new URLSearchParams(location.search);
 configure({
@@ -19,7 +19,8 @@ configure({
 const PLAN_OPTIONS = { searchRadiusKm: Number(params.get('radius')) || undefined };
 
 const form = document.getElementById('trip');
-const destSearch = attachPlaceSearch(form.elements.destination, document.getElementById('dest-list'), document.getElementById('dest-country'));
+const destSearch = attachDestinationSearch(form.elements.destination, document.getElementById('dest-list'), document.getElementById('dest-country'));
+const hotelSearch = attachHotelSearch(form.elements.hotel, document.getElementById('hotel-list'), destSearch);
 const errorEl = document.getElementById('error');
 const result = document.getElementById('result');
 const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', travel: '➜', visit: '📍', lunch: '🍽️', dinner: '🍷', nightlife: '🌙', note: 'ℹ️' };
@@ -61,7 +62,8 @@ function renderPrefs(chosen) {
 function initPrefs() {
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   renderPrefs(new Set(saved.prefs || ['famous', 'museums']));
-  for (const [k, v] of Object.entries(saved)) if (k !== 'prefs' && form.elements[k]) form.elements[k].value = v;
+  for (const [k, v] of Object.entries(saved)) if (k !== 'prefs' && typeof v === 'string' && form.elements[k]) form.elements[k].value = v;
+  hotelSearch.restore(saved.hotel, saved.hotelPoint);
   if (!form.elements.arrivalAt.value) {
     const d = new Date(Date.now() + 14 * 864e5);
     const day = (offset) => new Date(d.getTime() + offset * 864e5).toISOString().slice(0, 10);
@@ -75,6 +77,8 @@ function formData() {
   const data = Object.fromEntries(new FormData(form));
   data.prefs = [...form.querySelectorAll('input[name=prefs]:checked')].map((i) => i.value);
   data.destination = destSearch.value();
+  const point = hotelSearch.point();
+  if (point) data.hotelPoint = point;
   return data;
 }
 

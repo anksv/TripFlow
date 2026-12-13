@@ -100,3 +100,18 @@ test('the whole plan comes out in German with lang "de"', async (t) => {
     setLanguage('en');
   }
 });
+
+test('a hotel picked from the dropdown is used by its position, not looked up by name', async (t) => {
+  const log = [];
+  t.mock.method(globalThis, 'fetch', stubFetch(log));
+  const point = { lat: 12.98, lon: 77.6 };
+  const plan = await planTrip({ ...TRIP, hotel: 'Some Boutique Hotel', hotelPoint: point, prefs: [] });
+  assert.deepStrictEqual([plan.hotel.lat, plan.hotel.lon], [point.lat, point.lon]);
+  assert.strictEqual(plan.hotel.name, 'Some Boutique Hotel');
+});
+
+test('a picked hotel position far from the destination is ignored (destination changed later)', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  const plan = await planTrip({ ...TRIP, hotelPoint: { lat: 48.85, lon: 2.35 }, prefs: [] }); // Paris
+  assert.deepStrictEqual([plan.hotel.lat, plan.hotel.lon], [HOTEL.lat, HOTEL.lon]); // looked up "Whitefield"
+});

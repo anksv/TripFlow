@@ -1,21 +1,27 @@
-// Search-as-you-type for the destination: a dropdown of matching cities and countries
-// (lib/placeSearch.js finds them). Picking a country keeps it as a filter, so the list then shows
-// cities in it. If the search service is down, the field is a plain text field as before.
+// Search-as-you-type dropdowns (lib/placeSearch.js finds the places):
+// - Destination: cities and countries. Picking a country keeps it as a filter, so the list then
+//   shows cities in it.
+// - Hotel: hotels, hostels, guest houses and neighbourhoods in and around the chosen city. A picked
+//   one carries its exact position to the planner, so it is not looked up again by name.
+// If the search service is down, both are plain text fields as before.
 
 import { t, language } from './lib/i18n.js';
-import { searchPlaces, flag, fold } from './lib/placeSearch.js';
+import { searchPlaces, searchNearby, flag, fold } from './lib/placeSearch.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /**
- * Turns `input` into a combobox. `list` is the <ul> for the dropdown, `chip` the element that shows
- * a chosen country. Returns { value() } for the text to plan with.
+ * The shared combobox: keyboard, touch, debouncing, cancelling stale searches.
+ * @param o.find (query, signal) => Promise<item[]>   (cached per `o.cacheKey(query)`)
+ * @param o.row item => { icon, title, sub, badge? }
+ * @param o.choose item => void
+ * @param o.idleMessage () => string | null   shown when the field is (nearly) empty
+ * @param o.blocked () => string | null   a reason not to search yet, shown instead of results
  */
-function attachPlaceSearch(input, list, chip) {
+function combobox(input, list, o) {
   const cache = new Map();
   let items = [];
   let active = -1;
-  let country = null; // { name, countryCode, extent }
   let timer = null;
   let controller = null;
   let seq = 0;
@@ -33,7 +39,7 @@ function attachPlaceSearch(input, list, chip) {
     active = -1;
   }
 
-  function showMessage(text) {
+  function message(text) {
     items = [];
     list.innerHTML = `<li class="note" role="presentation">${esc(text)}</li>`;
     list.hidden = false;
@@ -42,15 +48,17 @@ function attachPlaceSearch(input, list, chip) {
 
   function render() {
     if (!items.length) {
-      showMessage(t('ui.noMatches'));
+      message(t('ui.noMatches'));
       return;
     }
-    list.innerHTML = items.map((p, i) => `
-      <li id="${list.id}-${i}" role="option" aria-selected="${i === active}" data-i="${i}">
-        <span class="flag" aria-hidden="true">${flag(p.countryCode)}</span>
-        <span class="text"><b>${esc(p.name)}</b><small>${esc(p.isCountry ? t('ui.country') : [p.region, p.country].filter(Boolean).join(', '))}</small></span>
-        ${p.isCountry ? `<span class="kind">${esc(t('ui.pickCity'))}</span>` : ''}
-      </li>`).join('');
+    list.innerHTML = items.map((item, i) => {
+      const r = o.row(item);
+      return `<li id="${list.id}-${i}" role="option" aria-selected="${i === active}" data-i="${i}">
+        <span class="flag" aria-hidden="true">${r.icon}</span>
+        <span class="text"><b>${esc(r.title)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>
+        ${r.badge ? `<span class="kind">${esc(r.badge)}</span>` : ''}
+      </li>`;
+    }).join('');
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     if (active >= 0) {
@@ -62,26 +70,31 @@ function attachPlaceSearch(input, list, chip) {
   }
 
   async function search(query) {
-    const cc = country?.countryCode || '';
-    const key = `${language()}|${cc}|${fold(query)}`;
+    const key = o.cacheKey(query);
     if (cache.has(key)) return cache.get(key);
     controller?.abort();
     controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const places = await searchPlaces(query, { lang: language(), country, signal: controller.signal });
-      cache.set(key, places);
-      return places;
+      const found = await o.find(query, controller.signal);
+      cache.set(key, found);
+      return found;
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  function onType() {
+  function update() {
     clearTimeout(timer);
     const query = input.value.trim();
+    const blocked = o.blocked?.();
+    if (blocked) {
+      if (document.activeElement === input) message(blocked);
+      return;
+    }
     if (query.length < 2) {
-      if (country) showMessage(t('ui.countryHint', { country: country.name }));
+      const idle = o.idleMessage?.();
+      if (idle && document.activeElement === input) message(idle);
       else close();
       return;
     }
@@ -89,15 +102,101 @@ function attachPlaceSearch(input, list, chip) {
       const mine = ++seq;
       try {
         const found = await search(query);
-        if (mine !== seq || document.activeElement !== input) return; // a newer search or the user left
+        if (mine !== seq || document.activeElement !== input) return; // a newer search, or the user left
         items = found;
         active = -1;
         render();
       } catch {
-        if (mine === seq) close(); // offline or Photon down: plain text field
+        if (mine === seq) close(); // offline or the service is down: plain text field
       }
     }, 200);
   }
+
+  function pick(i) {
+    if (items[i]) o.choose(items[i]);
+  }
+
+  input.addEventListener('input', (e) => {
+    if (!e.isTrusted) return; // our own event after a pick
+    o.onEdit?.();
+    update();
+  });
+  input.addEventListener('focus', update);
+  input.addEventListener('blur', () => setTimeout(close, 150));
+  input.addEventListener('keydown', (e) => {
+    const open = !list.hidden && items.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!open) { update(); return; }
+      e.preventDefault();
+      const n = items.length;
+      active = e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1);
+      render();
+    } else if (e.key === 'Enter' && open && active >= 0) {
+      e.preventDefault(); // pick, don't submit the form
+      pick(active);
+    } else if (e.key === 'Escape' && !list.hidden) {
+      e.preventDefault();
+      close();
+    } else {
+      o.onKey?.(e);
+    }
+  });
+  // mousedown, not click: keeps the focus in the field, so blur doesn't close the list first.
+  list.addEventListener('mousedown', (e) => {
+    const li = e.target.closest('li[data-i]');
+    if (!li) return;
+    e.preventDefault();
+    pick(Number(li.dataset.i));
+  });
+
+  /** Put `text` in the field after a pick, as if typed (for listeners such as the saved form). */
+  function fill(text) {
+    input.value = text;
+    close();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  return { close, message, update, fill };
+}
+
+// ---------- destination: cities and countries ----------
+
+function attachDestinationSearch(input, list, chip) {
+  let country = null; // { name, countryCode, extent }
+  let picked = null; // the city picked from the list, while the text still says it: { label, lat, lon, extent }
+
+  const box = combobox(input, list, {
+    cacheKey: (q) => `${language()}|${country?.countryCode || ''}|${fold(q)}`,
+    find: (q, signal) => searchPlaces(q, { lang: language(), country, signal }),
+    row: (p) => ({
+      icon: flag(p.countryCode),
+      title: p.name,
+      sub: p.isCountry ? t('ui.country') : [p.region, p.country].filter(Boolean).join(', '),
+      badge: p.isCountry ? t('ui.pickCity') : null,
+    }),
+    choose(p) {
+      if (p.isCountry) {
+        setCountry({ name: p.name, countryCode: p.countryCode, extent: p.extent });
+        input.value = '';
+        input.focus();
+        box.message(t('ui.countryHint', { country: p.name }));
+        return;
+      }
+      // "Lisbon, Portugal", "Lisbon, Ohio, United States": the region tells same-named places apart.
+      const label = [p.name, p.region, p.country].filter(Boolean).join(', ');
+      setCountry(null);
+      picked = { label, lat: p.lat, lon: p.lon, extent: p.extent };
+      box.fill(label);
+    },
+    idleMessage: () => (country ? t('ui.countryHint', { country: country.name }) : null),
+    onEdit: () => { picked = null; },
+    onKey(e) {
+      if (e.key === 'Backspace' && !input.value && country) {
+        setCountry(null);
+        box.close();
+      }
+    },
+  });
 
   function setCountry(c) {
     country = c;
@@ -108,60 +207,26 @@ function attachPlaceSearch(input, list, chip) {
     input.placeholder = c ? t('ui.cityIn', { country: c.name }) : t('ui.destinationPh');
   }
 
-  function choose(i) {
-    const p = items[i];
-    if (!p) return;
-    if (p.isCountry) {
-      setCountry({ name: p.name, countryCode: p.countryCode, extent: p.extent });
-      input.value = '';
-      input.focus();
-      showMessage(t('ui.countryHint', { country: p.name }));
-      return;
-    }
-    // "Lisbon, Portugal", "Lisbon, Ohio, United States": the region tells same-named places apart.
-    input.value = [p.name, p.region, p.country].filter(Boolean).join(', ');
-    setCountry(null);
-    close();
-    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-  }
-
-  input.addEventListener('input', (e) => { if (e.isTrusted) onType(); });
-  input.addEventListener('focus', () => { if (input.value.trim().length >= 2 || country) onType(); });
-  input.addEventListener('blur', () => setTimeout(close, 150));
-  input.addEventListener('keydown', (e) => {
-    const open = !list.hidden && items.length;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!open) { onType(); return; }
-      e.preventDefault();
-      const n = items.length;
-      active = e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1);
-      render();
-    } else if (e.key === 'Enter' && open && active >= 0) {
-      e.preventDefault(); // pick, don't submit the form
-      choose(active);
-    } else if (e.key === 'Escape' && !list.hidden) {
-      e.preventDefault();
-      close();
-    } else if (e.key === 'Backspace' && !input.value && country) {
-      setCountry(null);
-      close();
-    }
-  });
-  // mousedown, not click: keeps the focus in the field so blur doesn't close the list first.
-  list.addEventListener('mousedown', (e) => {
-    const li = e.target.closest('li[data-i]');
-    if (!li) return;
-    e.preventDefault();
-    choose(Number(li.dataset.i));
-  });
   chip.addEventListener('click', (e) => {
     if (!e.target.closest('button')) return;
     setCountry(null);
     input.focus();
-    onType();
+    box.update();
   });
 
-  return {
+  // Where the destination is, for the hotel search: the picked city, or a quick lookup of the text.
+  const located = new Map();
+  function location() {
+    const text = api.value();
+    if (!text) return Promise.resolve(null);
+    if (picked && picked.label === input.value.trim()) return Promise.resolve(picked);
+    if (!located.has(text)) {
+      located.set(text, searchPlaces(text, { lang: language() }).then((r) => r.find((p) => !p.isCountry) || null, () => null));
+    }
+    return located.get(text);
+  }
+
+  const api = {
     /** The destination to plan with: what is typed, plus the chosen country if any. */
     value() {
       const text = input.value.trim();
@@ -169,9 +234,50 @@ function attachPlaceSearch(input, list, chip) {
       if (!text) return country.name;
       return fold(text).includes(fold(country.name)) ? text : `${text}, ${country.name}`;
     },
+    location,
     /** Re-apply texts after a language switch. */
     relabel() { setCountry(country); },
   };
+  return api;
 }
 
-export { attachPlaceSearch };
+// ---------- hotel: hotels and neighbourhoods near the destination ----------
+
+function attachHotelSearch(input, list, destination) {
+  let picked = null; // { name, lat, lon } while the field still shows the picked name
+
+  const box = combobox(input, list, {
+    cacheKey: (q) => `${language()}|${destination.value()}|${fold(q)}`,
+    async find(q, signal) {
+      // Only near the destination: a worldwide search for "traste" is all villages elsewhere.
+      const near = await destination.location();
+      return near ? searchNearby(q, { lang: language(), near, signal }) : [];
+    },
+    blocked: () => (destination.value() ? null : t('ui.destinationFirst')),
+    row: (s) => ({
+      icon: s.kind === 'stay' ? '🏨' : '📍',
+      title: s.name,
+      sub: s.detail,
+      badge: s.kind === 'area' ? t('ui.area') : null,
+    }),
+    choose(s) {
+      picked = { name: s.name, lat: s.lat, lon: s.lon };
+      box.fill(s.name);
+    },
+    idleMessage: () => (destination.value() ? t('ui.hotelHintNear', { city: destination.value().split(',')[0] }) : null),
+    onEdit: () => { picked = null; },
+  });
+
+  return {
+    /** The exact position of a hotel or area picked from the list, if the field still shows it. */
+    point() {
+      return picked && picked.name === input.value.trim() ? { lat: picked.lat, lon: picked.lon } : null;
+    },
+    /** After the saved form is restored: trust its saved position if the name still matches. */
+    restore(name, point) {
+      if (name && point && Number.isFinite(point.lat) && Number.isFinite(point.lon)) picked = { name, ...point };
+    },
+  };
+}
+
+export { attachDestinationSearch, attachHotelSearch };
