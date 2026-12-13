@@ -27,6 +27,7 @@ const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', tr
 const MODE = { walk: '🚶', rail: '🚇', tram: '🚊', bus: '🚌', taxi: '🚕' };
 const COLORS = ['#ff6b4a', '#2563eb', '#0f9d8a', '#a855f7', '#e11d74', '#d97706', '#0891b2'];
 const PREF_ICONS = { famous: '⭐', museums: '🏛️', history: '🏰', hidden: '💎', nature: '🌳', religious: '⛪', markets: '🧺', nightlife: '🍸' };
+const PREF_COLORS = { famous: '#f59e0b', museums: '#8b5cf6', history: '#d97706', hidden: '#06b6d4', nature: '#10b981', religious: '#6366f1', markets: '#f97316', nightlife: '#ec4899' };
 const LAST_PLAN = 'tripflow:lastPlan';
 const STORE = 'tripflow:form';
 const LANG_KEY = 'tripflow:lang';
@@ -55,7 +56,7 @@ const wikiUrl = (w) => {
 
 function renderPrefs(chosen) {
   document.getElementById('prefs').innerHTML = Object.keys(PREFERENCES)
-    .map((k) => `<label class="chip"><input type="checkbox" name="prefs" value="${esc(k)}" ${chosen.has(k) ? 'checked' : ''}><span>${PREF_ICONS[k] || ''}</span><span>${esc(t(`pref.${k}`))}</span></label>`)
+    .map((k) => `<label class="chip" style="--c:${PREF_COLORS[k] || '#64748b'}"><input type="checkbox" name="prefs" value="${esc(k)}" ${chosen.has(k) ? 'checked' : ''}><span>${PREF_ICONS[k] || ''}</span><span>${esc(t(`pref.${k}`))}</span></label>`)
     .join('');
 }
 
@@ -237,7 +238,7 @@ function drawMap(day, color) {
     L.marker(ll, {
       icon: L.divIcon({
         className: 'pin',
-        html: `<span style="background:${s.kind === 'visit' ? color : '#0b1f3a'}"><i>${esc(label)}</i></span>`,
+        html: `<span style="background:${s.kind === 'visit' ? color : '#6d28d9'}"><i>${esc(label)}</i></span>`,
         iconSize: [30, 30], iconAnchor: [15, 34], popupAnchor: [0, -30],
       }),
     }).bindPopup(`<strong>${esc(s.time)}</strong> ${esc(s.title)}`).addTo(layer);

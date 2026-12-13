@@ -14,7 +14,7 @@
   <meta name="twitter:card" content="summary">
   <!-- Installable app (Add to Home Screen) -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0b1f3a">
+  <meta name="theme-color" content="#3b1d8f">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -70,7 +70,7 @@
 
   <main>
     <form id="trip" class="card planner">
-      <section class="panel">
+      <section class="panel" style="--step:var(--coral)">
         <h2><span class="step-no">1</span> <span data-i18n="ui.where">Where</span></h2>
         <label><span data-i18n="ui.destination">Destination</span>
           <span id="dest-country" class="country-chip" hidden></span>
@@ -83,7 +83,7 @@
         </label>
       </section>
 
-      <section class="panel">
+      <section class="panel" style="--step:var(--violet)">
         <h2><span class="step-no">2</span> <span data-i18n="ui.when">When</span></h2>
         <div class="row">
           <label><span data-i18n="ui.arrive">Arrive</span>
@@ -114,13 +114,13 @@
         <p class="days-badge" id="days-hint"></p>
       </section>
 
-      <section class="panel">
+      <section class="panel" style="--step:var(--teal-2)">
         <h2><span class="step-no">3</span> <span data-i18n="ui.style">Your style</span></h2>
         <div id="prefs" class="chips"></div>
         <div class="pace" role="radiogroup" data-i18n-aria="ui.pace" aria-label="Pace">
-          <label><input type="radio" name="pace" value="relaxed"><span><b data-i18n="ui.relaxed">🌿 Relaxed</b><small data-i18n="ui.relaxedHint">10–18 h · ≤5 sights</small></span></label>
-          <label><input type="radio" name="pace" value="normal" checked><span><b data-i18n="ui.normal">🚶 Normal</b><small data-i18n="ui.normalHint">9–19 h · ≤7 sights</small></span></label>
-          <label><input type="radio" name="pace" value="packed"><span><b data-i18n="ui.packed">⚡ Packed</b><small data-i18n="ui.packedHint">8:30–21 h · ≤10</small></span></label>
+          <label style="--c:#10b981"><input type="radio" name="pace" value="relaxed"><span><b data-i18n="ui.relaxed">🌿 Relaxed</b><small data-i18n="ui.relaxedHint">10–18 h · ≤5 sights</small></span></label>
+          <label style="--c:#f97316"><input type="radio" name="pace" value="normal" checked><span><b data-i18n="ui.normal">🚶 Normal</b><small data-i18n="ui.normalHint">9–19 h · ≤7 sights</small></span></label>
+          <label style="--c:#ec4899"><input type="radio" name="pace" value="packed"><span><b data-i18n="ui.packed">⚡ Packed</b><small data-i18n="ui.packedHint">8:30–21 h · ≤10</small></span></label>
         </div>
       </section>
 

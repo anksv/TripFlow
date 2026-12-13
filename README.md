@@ -3,8 +3,9 @@
 **Every day of your trip, in the right order.**
 *Jeder Tag deiner Reise, in der richtigen Reihenfolge.*
 
-TripFlow plans a city trip day by day: which sights to see, in what order, how to get between them by public
-transport, where to have lunch, and how to get from the airport or station to the hotel and back.
+TripFlow plans a city trip day by day: which sights to see, in what order, how to get between them
+by public transport, where to have lunch, and how to get from the airport or station to the hotel
+and back.
 
 **Live:** https://anksv.github.io/TripFlow/ (GitHub Pages, see [Deploy](#deploy)). It is a
 static site: the whole planner runs in the browser, so hosting is free and there is no server to run.
@@ -71,8 +72,8 @@ URL are still forwarded by GitHub.
 
 **In the phone's browser** (Safari, Chrome, Samsung Internet, Firefox) the page has its own phone
 layout: the form is one column with fields big enough to tap (and 16 px text, so the iPhone does not
-zoom in on a field), the *Create my itinerary* button stays at the bottom of the screen while you fill in
-the form, the day tabs swipe sideways, and the map sits under the timeline. It keeps clear of the
+zoom in on a field), the *Create my itinerary* button stays at the bottom of the screen while you
+fill in the form, the day tabs swipe sideways, and the map sits under the timeline. It keeps clear of the
 iPhone's notch and home bar.
 
 **As an app on the home screen** (no store, no cost). It is a Progressive Web App:
@@ -148,8 +149,8 @@ what it's working on.
 
 A summary banner (destination, hotel, arrival/departure points, and totals: days, sights, meals,
 time spent getting around), then a tab per day with a timeline next to a map. On the map, sights
-are numbered pins in the day's colour joined by the route, and suggested restaurants are amber dots.
-On a phone, the timeline and map stack.
+are numbered pins in the day's colour joined by the route, the hotel and the airport or station are
+violet pins, and suggested restaurants are amber dots. On a phone, the timeline and map stack.
 
 - **Arrival day**: arrive at the airport/station → transfer to the hotel → check in → sights with
   what time is left.
@@ -165,14 +166,29 @@ On a phone, the timeline and map stack.
 Every travel leg has a **Live directions** link (Google Maps, public transport) for the exact line
 and timetable.
 
+## Look and feel
+
+- **Colours:** the header and the trip's summary banner use a sunset gradient (indigo → violet →
+  pink → coral) with a yellow highlight in the headline. Each form step has its own colour (1 coral,
+  2 violet, 3 teal), and so does each interest chip: gold for famous places, violet for museums,
+  amber for history, cyan for hidden gems, green for parks, indigo for places of worship, orange for
+  markets, pink for nightlife. A selected chip fills with its colour, darkened just enough for its
+  white text to stay readable. The pace cards are green, orange and pink, and the main button runs
+  from orange to violet. Each day of the plan has its own colour too, used for its tab, timeline and
+  map pins.
+- **Dark mode** keeps the same colours on a dark background, with a dimmed sunset.
+- **Fonts:** Fraunces for headings, Inter for the rest.
+- All colours are CSS variables at the top of `public/style.css` (`--sunset`, `--coral`, `--violet`,
+  `--pink`, `--teal-2`); the chip colours are `PREF_COLORS` in `public/app.js`.
+
 ## How the plan is made
 
 1. **Geocoding** the city, hotel and hubs (OpenStreetMap Nominatim). A country alone is not enough
    to plan from, so the page asks for a city in it.
 2. **Sights** within a radius of the city centre (half the city's size, 5–15 km), plus 5 km around
-   the hotel when it is near or past the edge of that circle, from OpenStreetMap (Overpass): museums, galleries,
-   castles and palaces, monuments, historic sites, viewpoints, parks, places of worship, markets,
-   zoos. Opening hours come from OSM's `opening_hours` (parsed in `lib/openingHours.js`); when a
+   the hotel when it is near or past the edge of that circle, from OpenStreetMap (Overpass):
+   museums, galleries, castles and palaces, monuments, historic sites, viewpoints, parks, places of
+   worship, markets, zoos. Opening hours come from OSM's `opening_hours` (parsed in `lib/openingHours.js`); when a
    sight has none, a typical default for its kind is used and the page says "check before you go".
 3. **Ranking** (`lib/places.js`): how well-known a sight is comes from Wikidata, by the number of
    Wikipedia languages with an article on it (São Jorge Castle ~50, a parish church ~3). "Famous
@@ -191,16 +207,18 @@ and timetable.
 6. **Travel times** (`lib/transport.js`): under 1.2 km you walk; otherwise the best of metro/train,
    tram or bus with a stop within ~900 m of both ends (2 km at an airport/station), estimated from
    distance, typical speed, waiting and walking to the stops. No stop nearby and too far to walk: taxi.
-7. **Restaurants** near each lunch spot and the hotel, preferring places open at that time, with a
-   listed cuisine, and different cuisines.
+7. **Restaurants** within 800 m of each lunch spot and 1.2 km of the hotel for dinner (bars and
+   clubs within 1.5 km for "Nightlife"), preferring places open at that time, with a listed cuisine,
+   and different cuisines.
 
 ## Map data
 
 Everything comes from free, public services, called directly from the visitor's browser:
 OpenStreetMap (Nominatim, Overpass, map tiles), Wikidata, and [Photon](https://photon.komoot.io) for
-the destination and hotel dropdowns (Nominatim does not allow search-as-you-type). Photon answers in English or
-German with the page; when it is down, the destination and hotel are plain text fields. Each visitor's own connection fetches
-the data, so there is no shared server for the services to rate-limit. Answers are cached in the
+the destination and hotel dropdowns (Nominatim does not allow search-as-you-type). Photon answers in
+English or German with the page; when it is down, the destination and hotel are plain text fields.
+Each visitor's own connection fetches the data, so there is no shared server for the services to
+rate-limit. Answers are cached in the
 browser (Cache Storage) for 14 days, so the first plan for a city takes a minute or two and later
 ones are instant. Clear the site's data in the browser to re-fetch a city.
 
@@ -240,7 +258,7 @@ lib/geo.js             Distances, dates and times
 lib/i18n.js            English and German texts, language choice
 lib/placeSearch.js     Suggestions as you type (Photon): cities and countries; hotels and areas near a city
 public/index.html      Page structure: hero, 3-step form, result area
-public/style.css       All styling (hero, form cards, timeline, map pins, mobile layout)
+public/style.css       All styling: colours (top of file), hero, form, timeline, map pins, phone layout, dark mode
 public/app.js          Form, language and theme switches, install button, runs the planner, renders the plan and map
 public/placeSearch.js  The destination and hotel dropdowns: keyboard, touch, country filter
 public/sw.js           Service worker: keeps the site's files for offline use
