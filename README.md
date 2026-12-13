@@ -132,13 +132,27 @@ German one with the same placeholders. To add a language, add a list there and a
   neighbourhoods and train and bus stations in and around the chosen city: "termini" in Rome lists
   Termini station and the hotels by it, "traste" the Trastevere area and the hotels there. Only
   station words ("train station", "Rome train station", "Hauptbahnhof", "stazione", "ZOB") list the
-  city's own stations first, since a station's name rarely contains them (Roma Termini). It only searches once a destination is
-  filled in. A picked hotel or area is planned from its exact position on the map, so it can't be
+  city's own stations first, since a station's name rarely contains them (Roma Termini). It only
+  searches once a destination is filled in. A picked hotel or area is planned from its exact position on the map, so it can't be
   mistaken for a same-named place; typing your own text still works and is looked up by name.
+- Optionally a **day trip**: one full day in a town nearby. While the field is empty, its dropdown
+  suggests the best-known cities and towns 25–150 km away (for Rome: Orvieto, Tivoli, Viterbo…, by
+  how many Wikipedias have an article on them); typing searches any town within about 200 km. The
+  longest day that is neither the arrival nor the departure day becomes the trip: leave the hotel,
+  train or regional bus there, that town's sights and lunch, the ride back, dinner near the hotel.
+  A town closer than 12 km is part of the city and is refused; with no full day free, the plan says
+  so and stays in the city.
 - When you arrive and leave, and whether at an airport, train station or bus station (optionally
   which one, e.g. "LIS" or "Santa Apolónia"; blank means the city's main one)
 - What you like: famous places only, museums & galleries, monuments & history, hidden gems, parks &
   viewpoints, churches/temples/mosques, markets, nightlife
+- **Places of worship**: churches, mosques, Hindu temples, Buddhist temples, synagogues, gurdwaras,
+  other shrines; all ticked to start with. Untick a faith and its places of worship are left out of
+  the plan, even famous ones (e.g. temples but no mosques). Ones whose faith OpenStreetMap doesn't
+  record are kept.
+- **Food**: vegetarian, vegan, halal, kosher, gluten-free. Lunch and dinner suggestions that cater
+  for all of them come first and are tagged. OpenStreetMap lists diets for few restaurants, so when
+  none nearby say they do, the plan says so and shows the nearest ones anyway: ask before you order.
 - Pace: relaxed (10:00–18:00, up to 5 sights a day), normal (09:00–19:00, up to 7) or packed
   (08:30–21:00, up to 10)
 
@@ -230,8 +244,11 @@ and timetable.
    6 km, regional-train speed of 50 km/h beyond that); each day
    is routed again with real stops when it is loaded (`loadDay` in `lib/trip.js`).
 7. **Restaurants** within 800 m of each lunch spot and 1.2 km of the hotel for dinner (bars and
-   clubs within 1.5 km for "Nightlife"), preferring places open at that time, with a listed cuisine,
-   and different cuisines.
+   clubs within 1.5 km for "Nightlife"), preferring places open at that time, that suit the chosen
+   diets (OSM `diet:*` tags or the cuisine), with a listed cuisine, and different cuisines.
+8. **Day trip**: the town's sights (within 4 km of its centre) are fetched with the city's and kept
+   apart; the day's route starts and ends in the town centre, after a ride estimated at
+   regional-train speed (and, once the day is loaded, from real stations where they are found).
 
 ## Map data
 

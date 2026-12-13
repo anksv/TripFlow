@@ -4,12 +4,12 @@
 // Optional URL parameters: ?overpass=<endpoint>[,<endpoint>...] to use other Overpass servers,
 // ?radius=<km> to change how far from the centre sights are searched.
 
-import { planTrip, loadDay, InputError } from './lib/trip.js';
+import { planTrip, loadDay, InputError, DIETS } from './lib/trip.js';
 import { configure } from './lib/osm.js';
-import { PREFERENCES } from './lib/places.js';
+import { PREFERENCES, FAITHS } from './lib/places.js';
 import { browserCache } from './lib/browserCache.js';
 import { t, setLanguage, language, pickLanguage, LANGUAGES } from './lib/i18n.js';
-import { attachDestinationSearch, attachHotelSearch } from './placeSearch.js';
+import { attachDestinationSearch, attachHotelSearch, attachTripSearch } from './placeSearch.js';
 
 const params = new URLSearchParams(location.search);
 configure({
@@ -21,12 +21,17 @@ const PLAN_OPTIONS = { searchRadiusKm: Number(params.get('radius')) || undefined
 const form = document.getElementById('trip');
 const destSearch = attachDestinationSearch(form.elements.destination, document.getElementById('dest-list'), document.getElementById('dest-country'));
 const hotelSearch = attachHotelSearch(form.elements.hotel, document.getElementById('hotel-list'), destSearch);
+const tripSearch = attachTripSearch(form.elements.dayTrip, document.getElementById('trip-list'), destSearch);
+form.elements.hotel.addEventListener('focus', () => tripSearch.prefetch());
 const errorEl = document.getElementById('error');
 const result = document.getElementById('result');
 const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', travel: '➜', visit: '📍', lunch: '🍽️', dinner: '🍷', nightlife: '🌙', note: 'ℹ️' };
 const MODE = { walk: '🚶', rail: '🚇', tram: '🚊', bus: '🚌', taxi: '🚕', transit: '🚇' };
 const COLORS = ['#ff6b4a', '#2563eb', '#0f9d8a', '#a855f7', '#e11d74', '#d97706', '#0891b2'];
 const PREF_ICONS = { famous: '⭐', museums: '🏛️', history: '🏰', hidden: '💎', nature: '🌳', religious: '⛪', markets: '🧺', nightlife: '🍸' };
+const DIET_ICONS = { vegetarian: '🥦', vegan: '🌱', halal: '🍢', kosher: '🥯', gluten_free: '🌾' };
+const DIET_COLORS = { vegetarian: '#16a34a', vegan: '#10b981', halal: '#0ea5e9', kosher: '#6366f1', gluten_free: '#d97706' };
+const FAITH_ICONS = { christian: '⛪', muslim: '🕌', hindu: '🛕', buddhist: '☸️', jewish: '🕍', sikh: '🙏', other: '⛩️' };
 const PREF_COLORS = { famous: '#f59e0b', museums: '#8b5cf6', history: '#d97706', hidden: '#06b6d4', nature: '#10b981', religious: '#6366f1', markets: '#f97316', nightlife: '#ec4899' };
 const LAST_PLAN = 'tripflow:lastPlan';
 const STORE = 'tripflow:form';
@@ -63,11 +68,23 @@ function renderPrefs(chosen) {
     .join('');
 }
 
+function renderChoices(diets, faiths) {
+  const chip = (name, k, label, icon, color, on) => `<label class="chip" style="--c:${color}"><input type="checkbox" name="${name}" value="${esc(k)}" ${on ? 'checked' : ''}><span>${icon}</span><span>${esc(label)}</span></label>`;
+  document.getElementById('diets').innerHTML = DIETS
+    .map((k) => chip('diet', k, t(`diet.${k}`), DIET_ICONS[k], DIET_COLORS[k], diets.has(k))).join('');
+  document.getElementById('faiths').innerHTML = FAITHS
+    .map((k) => chip('faiths', k, t(`faith.${k}`), FAITH_ICONS[k], PREF_COLORS.religious, faiths.has(k))).join('');
+}
+
+const checked = (name) => [...form.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
+
 function initPrefs() {
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   renderPrefs(new Set(saved.prefs || ['famous', 'museums']));
+  renderChoices(new Set(saved.diet || []), new Set(saved.faiths || FAITHS));
   for (const [k, v] of Object.entries(saved)) if (k !== 'prefs' && typeof v === 'string' && form.elements[k]) form.elements[k].value = v;
   hotelSearch.restore(saved.hotel, saved.hotelPoint);
+  tripSearch.restore(saved.dayTrip, saved.dayTripPoint);
   if (!form.elements.arrivalAt.value) {
     const d = new Date(Date.now() + 14 * 864e5);
     const day = (offset) => new Date(d.getTime() + offset * 864e5).toISOString().slice(0, 10);
@@ -79,10 +96,14 @@ function initPrefs() {
 
 function formData() {
   const data = Object.fromEntries(new FormData(form));
-  data.prefs = [...form.querySelectorAll('input[name=prefs]:checked')].map((i) => i.value);
+  data.prefs = checked('prefs');
+  data.diet = checked('diet');
+  data.faiths = checked('faiths');
   data.destination = destSearch.value();
   const point = hotelSearch.point();
   if (point) data.hotelPoint = point;
+  const tripPoint = tripSearch.point();
+  if (tripPoint) data.dayTripPoint = tripPoint;
   return data;
 }
 
@@ -176,7 +197,7 @@ function renderPlan({ scroll = true } = {}) {
   result.hidden = false;
   renderSummary();
   document.getElementById('day-tabs').innerHTML = plan.days
-    .map((d, i) => `<button role="tab" data-day="${i}" style="--c:${COLORS[i % COLORS.length]}">
+    .map((d, i) => `<button role="tab" data-day="${i}"${d.dayTrip ? ' class="trip"' : ''} style="--c:${COLORS[i % COLORS.length]}">
         <strong>${esc(t('ui.dayN', { n: i + 1 }))}</strong><span>${esc(d.weekday)}, ${esc(fmtDate(d.date))}</span><small>${esc(d.title)}</small></button>`)
     .join('');
   document.querySelectorAll('#day-tabs button').forEach((b) => b.addEventListener('click', () => showDay(Number(b.dataset.day))));
@@ -216,12 +237,14 @@ function legHtml(leg) {
     ${note ? `<span class="muted">${esc(note)}</span>` : ''} ${link(leg.mapsUrl, t('ui.liveDirections'))}</div>`;
 }
 
-function placesHtml(list, emptyText, pending) {
+function placesHtml(list, emptyText, pending, dietNote) {
   if (pending) return `<p class="muted">${esc(t('ui.loadingPlaces'))}</p>`;
   if (!list || !list.length) return `<p class="muted">${esc(emptyText)}</p>`;
-  return `<ul class="places">${list.map((r) => `<li>
+  const note = dietNote ? `<p class="diet-note">${esc(dietNote)}</p>` : '';
+  return `${note}<ul class="places">${list.map((r) => `<li>
       <strong>${esc(r.name)}</strong>
       ${r.cuisine ? `<span class="tag">${esc(r.cuisine)}</span>` : ''}
+      ${(r.diets || []).map((d) => `<span class="tag diet">${DIET_ICONS[d] || ''} ${esc(t(`diet.${d}`))}</span>`).join('')}
       <span class="muted">${Math.round(r.km * 1000)} m${r.open ? ` · ${esc(t('ui.openThen'))}` : ''}</span>
       <span class="links">${link(r.mapsUrl, t('ui.map'))} ${link(r.website, t('ui.website'))}</span>
     </li>`).join('')}</ul>`;
@@ -230,7 +253,8 @@ function placesHtml(list, emptyText, pending) {
 function stepHtml(s, pending) {
   const time = `<time>${esc(s.time)}${s.endTime && s.kind !== 'travel' ? `<small>${esc(t('ui.until', { time: s.endTime }))}</small>` : ''}</time>`;
   if (s.kind === 'travel') {
-    return `<li class="step travel"><span class="dot">${MODE[s.leg.kind || s.leg.mode] || '➜'}</span>${time}<div class="body">${legHtml(s.leg)}</div></li>`;
+    const icon = s.leg.km > 15 && s.leg.mode === 'transit' ? '🚆' : MODE[s.leg.kind || s.leg.mode] || '➜';
+    return `<li class="step travel"><span class="dot">${icon}</span>${time}<div class="body">${legHtml(s.leg)}</div></li>`;
   }
   const dot = s.kind === 'visit' ? s.n : ICONS[s.kind] || '•';
   let body = `<div class="title">${esc(s.title)}`;
@@ -244,7 +268,7 @@ function stepHtml(s, pending) {
     const links = [link(s.website, `${t('ui.website')} ↗`), link(wikiUrl(s.wikipedia), 'Wikipedia ↗')].filter(Boolean).join('');
     if (links) body += `<div class="links">${links}</div>`;
   }
-  if (s.kind === 'lunch' || s.kind === 'dinner') body += placesHtml(s.restaurants, t('ui.noRestaurants'), pending);
+  if (s.kind === 'lunch' || s.kind === 'dinner') body += placesHtml(s.restaurants, t('ui.noRestaurants'), pending, s.dietNote);
   if (s.kind === 'nightlife') body += placesHtml(s.venues, t('ui.noBars'), pending);
   if (s.note) body += `<div class="muted" style="margin-top:4px">${esc(s.note)}</div>`;
   return `<li class="step ${esc(s.kind)}"><span class="dot">${esc(dot)}</span>${time}<div class="body">${body}</div></li>`;
@@ -357,7 +381,9 @@ function applyLanguage(lang) {
     b.setAttribute('aria-pressed', String(b.dataset.lang === language()));
     b.title = LANGUAGES[b.dataset.lang];
   }
-  renderPrefs(new Set(formData().prefs));
+  const now = formData();
+  renderPrefs(new Set(now.prefs));
+  renderChoices(new Set(now.diet), new Set(now.faiths));
   destSearch.relabel();
   updateDaysHint();
   applyTheme(root.dataset.theme || 'light');

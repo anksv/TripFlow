@@ -81,6 +81,10 @@
           <span class="field combo"><span class="field-icon">🏨</span><input id="hotel" name="hotel" required data-i18n-ph="ui.hotelPh" placeholder="Baixa" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">
             <ul id="hotel-list" class="suggestions" hidden></ul></span>
         </label>
+        <label><span data-i18n="ui.dayTrip">Day trip</span> <small data-i18n="ui.dayTripHint">optional: one full day in a nearby town</small>
+          <span class="field combo"><span class="field-icon">🚆</span><input id="dayTrip" name="dayTrip" data-i18n-ph="ui.dayTripPh" placeholder="e.g. a town an hour away" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">
+            <ul id="trip-list" class="suggestions" hidden></ul></span>
+        </label>
       </section>
 
       <section class="panel" style="--step:var(--violet)">
@@ -117,6 +121,10 @@
       <section class="panel" style="--step:var(--teal-2)">
         <h2><span class="step-no">3</span> <span data-i18n="ui.style">Your style</span></h2>
         <div id="prefs" class="chips"></div>
+        <fieldset class="sub" id="faiths-box"><legend><span data-i18n="ui.faiths">Places of worship</span> <small data-i18n="ui.faithsHint">untick the ones you don't want to visit</small></legend>
+          <div id="faiths" class="chips small"></div></fieldset>
+        <fieldset class="sub"><legend><span data-i18n="ui.diet">Food</span> <small data-i18n="ui.dietHint">restaurants that cater for this come first</small></legend>
+          <div id="diets" class="chips small"></div></fieldset>
         <div class="pace" role="radiogroup" data-i18n-aria="ui.pace" aria-label="Pace">
           <label style="--c:#10b981"><input type="radio" name="pace" value="relaxed"><span><b data-i18n="ui.relaxed">🌿 Relaxed</b><small data-i18n="ui.relaxedHint">10–18 h · ≤5 sights</small></span></label>
           <label style="--c:#f97316"><input type="radio" name="pace" value="normal" checked><span><b data-i18n="ui.normal">🚶 Normal</b><small data-i18n="ui.normalHint">9–19 h · ≤7 sights</small></span></label>

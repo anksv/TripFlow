@@ -3,10 +3,14 @@
 //   shows cities in it.
 // - Hotel: hotels, hostels, guest houses and neighbourhoods in and around the chosen city. A picked
 //   one carries its exact position to the planner, so it is not looked up again by name.
+// - Day trip: well-known towns 25–150 km away as ideas while the field is empty; typing searches
+//   any town within about 200 km.
 // If the search service is down, both are plain text fields as before.
 
 import { t, language } from './lib/i18n.js';
-import { searchPlaces, searchNearby, flag, fold } from './lib/placeSearch.js';
+import { searchPlaces, searchNearby, searchTowns, flag, fold } from './lib/placeSearch.js';
+import { dayTripIdeas } from './lib/trip.js';
+import { distanceKm } from './lib/geo.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -16,6 +20,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
  * @param o.row item => { icon, title, sub, badge? }
  * @param o.choose item => void
  * @param o.idleMessage () => string | null   shown when the field is (nearly) empty
+ * @param o.idleItems () => item[] | null   suggestions to list instead, when there are some
  * @param o.blocked () => string | null   a reason not to search yet, shown instead of results
  */
 function combobox(input, list, o) {
@@ -93,6 +98,13 @@ function combobox(input, list, o) {
       return;
     }
     if (query.length < 2) {
+      const ideas = o.idleItems?.();
+      if (ideas?.length && document.activeElement === input) {
+        items = ideas;
+        active = -1;
+        render();
+        return;
+      }
       const idle = o.idleMessage?.();
       if (idle && document.activeElement === input) message(idle);
       else close();
@@ -280,4 +292,65 @@ function attachHotelSearch(input, list, destination) {
   };
 }
 
-export { attachDestinationSearch, attachHotelSearch };
+// ---------- day trip: towns near the destination ----------
+
+function attachTripSearch(input, list, destination) {
+  let picked = null; // { name, lat, lon } while the field still shows the picked name
+  let ideas = { key: null, list: null };
+  const city = () => destination.value().split(',')[0];
+
+  /** Ideas for the current destination: fetched once (map data, can take a while), then kept. */
+  function loadIdeas() {
+    const key = `${language()}|${destination.value()}`;
+    if (!destination.value() || ideas.key === key) return;
+    const mine = { key, list: null };
+    ideas = mine;
+    destination.location()
+      .then((near) => (near ? dayTripIdeas(near, { lang: language() }) : []))
+      .catch((e) => { console.warn(`Day-trip ideas unavailable: ${e.message}`); return []; })
+      .then((found) => {
+        mine.list = found;
+        if (ideas === mine && document.activeElement === input && input.value.trim().length < 2) box.update();
+      });
+  }
+
+  const box = combobox(input, list, {
+    cacheKey: (q) => `${language()}|${destination.value()}|${fold(q)}`,
+    async find(q, signal) {
+      const near = await destination.location();
+      if (!near) return [];
+      const typed = (await searchTowns(q, { lang: language(), near, signal }))
+        .map((p) => ({ name: p.name, lat: p.lat, lon: p.lon, km: Math.round(distanceKm(near, p)), region: p.region }))
+        .filter((p) => p.km >= 12);
+      const fromIdeas = (ideas.list || []).filter((x) => fold(x.name).includes(fold(q)));
+      return [...fromIdeas, ...typed.filter((p) => !fromIdeas.some((x) => fold(x.name) === fold(p.name)))].slice(0, 8);
+    },
+    idleItems: () => { loadIdeas(); return ideas.list; },
+    blocked: () => (destination.value() ? null : t('ui.destinationFirst')),
+    idleMessage: () => (destination.value() ? t('ui.dayTripIdeas', { city: city() }) : null),
+    row: (x) => ({
+      icon: '🚆',
+      title: x.name,
+      sub: [t('ui.dayTripKm', { km: x.km, city: city() }), x.region].filter(Boolean).join(' · '),
+    }),
+    choose(x) {
+      picked = { name: x.name, lat: x.lat, lon: x.lon };
+      box.fill(x.name);
+    },
+    onEdit: () => { picked = null; },
+  });
+
+  return {
+    /** The town picked from the list, if the field still shows it. */
+    point() {
+      return picked && picked.name === input.value.trim() ? { lat: picked.lat, lon: picked.lon } : null;
+    },
+    restore(name, point) {
+      if (name && point && Number.isFinite(point.lat) && Number.isFinite(point.lon)) picked = { name, ...point };
+    },
+    /** Start fetching the ideas early (e.g. while the hotel is typed in). */
+    prefetch: loadIdeas,
+  };
+}
+
+export { attachDestinationSearch, attachHotelSearch, attachTripSearch };

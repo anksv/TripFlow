@@ -2,7 +2,9 @@
 // Scenario from a real report: hotel 18 km from the centre (Whitefield, Bengaluru), "famous only".
 import test from 'node:test';
 import assert from 'node:assert';
-import { planTrip, loadDay } from '../lib/trip.js';
+import { planTrip, loadDay, dietsOf } from '../lib/trip.js';
+import { rankPois } from '../lib/places.js';
+import { Transport } from '../lib/transport.js';
 
 const CENTRE = { lat: 12.97, lon: 77.59 };
 const HOTEL = { lat: 12.97, lon: 77.759 }; // ~18 km east
@@ -24,6 +26,14 @@ const SITELINKS = { Q1: 30, Q2: 25, Q3: 22, Q4: 12, Q5: 9, Q6: 15, Q7: 1 };
 const RESTAURANTS = [
   el(200, 12.9702, 77.7595, { name: 'Hotel Curry House', amenity: 'restaurant', cuisine: 'indian', opening_hours: 'Mo-Su 11:00-23:00' }),
   el(201, 12.9505, 77.5855, { name: 'Garden Cafe', amenity: 'restaurant', cuisine: 'cafe' }),
+  el(202, 12.9715, 77.7605, { name: 'Green Leaf', amenity: 'restaurant', 'diet:vegetarian': 'only' }),
+];
+// A town ~37 km north for day trips, with sights of its own.
+const TOWN = { lat: 13.3, lon: 77.59 };
+const TOWN_SIGHTS = [
+  el(300, 13.301, 77.591, { name: 'Hill Fort', historic: 'fort', wikidata: 'Q30' }),
+  el(301, 13.298, 77.586, { name: 'Town Museum', tourism: 'museum', wikidata: 'Q31' }),
+  el(302, 13.303, 77.595, { name: 'Old Temple', amenity: 'place_of_worship', religion: 'hindu', wikidata: 'Q32' }),
 ];
 const STOPS = [
   el(100, 12.976, 77.59, { name: 'Central', railway: 'station', station: 'subway' }),
@@ -41,6 +51,7 @@ function nominatim(q, bounded) {
     return bounded ? hit('Central Station Hotel', { lat: 12.977, lon: 77.571 }) : hit('Shuttle to Train Station Hotel', { lat: 13.5, lon: 77.1 });
   }
   if (/faraway inn/i.test(q)) return bounded ? [] : hit('Faraway Inn', { lat: 14.5, lon: 76 });
+  if (/hilltown/i.test(q)) return bounded ? hit('Hilltown', TOWN) : [];
   if (/emptytown/i.test(q)) return hit('Emptytown', { lat: 10, lon: 70 }, { boundingbox: ['9.9', '10.1', '69.9', '70.1'] });
   if (/airport/i.test(q)) return hit('City Airport', AIRPORT);
   return hit('Testcity', CENTRE, { boundingbox: ['12.75', '13.2', '77.35', '77.85'] });
@@ -58,7 +69,7 @@ function stubFetch(log) {
     }
     const query = decodeURIComponent(String(init.body).replace(/^data=/, ''));
     log.push(query);
-    if (query.includes('"tourism"')) return json({ elements: SIGHTS });
+    if (query.includes('"tourism"')) return json({ elements: /\(13\.26\d+,/.test(query) ? [...SIGHTS, ...TOWN_SIGHTS] : SIGHTS });
     if (query.includes('public_transport')) return json({ elements: [...STOPS, ...RESTAURANTS] }); // one day's data
     return json({ elements: [] });
   };
@@ -146,7 +157,7 @@ test('a day is loaded on its own: real stops, re-routed, with restaurants', asyn
   assert.ok(legs.some((s) => s.leg.mode === 'transit' && s.leg.fromStop), legs.map((s) => s.leg.text).join(' | '));
   assert.ok(legs.every((s) => !s.leg.estimated));
   const dinner = day.steps.find((s) => s.kind === 'dinner');
-  assert.deepStrictEqual(dinner.restaurants.map((r) => r.name), ['Hotel Curry House']);
+  assert.strictEqual(dinner.restaurants[0].name, 'Hotel Curry House');
   assert.strictEqual(dinner.mealMinute, undefined);
 
   // The arrival day also looks for stops around the airport.
@@ -170,4 +181,69 @@ test('a hotel well outside the centre gets a warning', async (t) => {
   t.mock.method(globalThis, 'fetch', stubFetch([]));
   const plan = await planTrip({ ...TRIP, prefs: [] }); // Whitefield, ~18 km out
   assert.ok(plan.warnings.some((w) => /18 km from the centre of Testcity \(Whitefield, Test\)/.test(w)), plan.warnings.join(' | '));
+});
+
+test('places of worship of faiths you did not pick are left out; untagged ones stay', () => {
+  const pw = (id, name, religion) => el(id, 12.97, 77.59 + id / 1000, { name, amenity: 'place_of_worship', wikidata: `Q${id}`, ...(religion ? { religion } : {}) });
+  const els = [pw(1, 'St Mary', 'christian'), pw(2, 'Grand Mosque', 'muslim'), pw(3, 'Shiva Temple', 'hindu'), pw(4, 'Old Shrine', 'jain'), pw(5, 'Chapel', null)];
+  const names = (faiths) => rankPois(els, ['religious'], null, faiths).map((p) => p.name).sort();
+  assert.deepStrictEqual(names(['hindu']), ['Chapel', 'Shiva Temple']);
+  assert.deepStrictEqual(names(['hindu', 'other']), ['Chapel', 'Old Shrine', 'Shiva Temple']);
+  assert.strictEqual(names(null).length, 5);
+});
+
+test('a restaurant\'s diets come from diet:* tags or its cuisine', () => {
+  assert.deepStrictEqual(dietsOf({ 'diet:vegan': 'only' }).sort(), ['vegan', 'vegetarian']);
+  assert.deepStrictEqual(dietsOf({ cuisine: 'turkish;halal' }), ['halal']);
+  assert.deepStrictEqual(dietsOf({ 'diet:vegetarian': 'no', cuisine: 'pizza' }), []);
+  assert.deepStrictEqual(dietsOf({ 'diet:gluten_free': 'yes' }), ['gluten_free']);
+});
+
+test('restaurants that suit your diet come first, and you are told when none nearby do', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  const veg = await planTrip({ ...TRIP, prefs: [], diet: ['vegetarian'] });
+  const day = await loadDay(veg, 1);
+  const dinner = day.steps.find((s) => s.kind === 'dinner');
+  assert.strictEqual(dinner.restaurants[0].name, 'Green Leaf');
+  assert.deepStrictEqual(dinner.restaurants[0].diets, ['vegetarian']);
+  assert.strictEqual(dinner.dietNote, undefined);
+
+  const kosher = await planTrip({ ...TRIP, prefs: [], diet: ['kosher'] });
+  const dinner2 = (await loadDay(kosher, 1)).steps.find((s) => s.kind === 'dinner');
+  assert.match(dinner2.dietNote, /Kosher/);
+});
+
+test('rides between towns are estimated by train, not as a city bus or taxi', () => {
+  const leg = new Transport([]).leg({ lat: 41.9, lon: 12.5 }, { lat: 41.9 + 40 / 111.2, lon: 12.5 });
+  assert.strictEqual(leg.mode, 'transit');
+  assert.match(leg.text, /Train or regional bus/);
+  assert.ok(leg.minutes > 50 && leg.minutes < 100, String(leg.minutes));
+});
+
+test('a day trip takes the full middle day: ride out, the town\'s sights, ride back', async (t) => {
+  const log = [];
+  t.mock.method(globalThis, 'fetch', stubFetch(log));
+  const plan = await planTrip({ ...TRIP, prefs: ['famous', 'museums'], dayTrip: 'Hilltown' });
+  const trip = plan.days[1];
+  assert.strictEqual(trip.title, 'Day trip to Hilltown');
+  assert.deepStrictEqual(trip.dayTrip, { name: 'Hilltown', lat: TOWN.lat, lon: TOWN.lon });
+  const visits = trip.steps.filter((s) => s.kind === 'visit').map((s) => s.title);
+  assert.ok(visits.length && visits.every((v) => TOWN_SIGHTS.some((x) => x.tags.name === v)), visits.join(' | '));
+  const others = plan.days.filter((d, i) => i !== 1).flatMap((d) => d.steps.filter((s) => s.kind === 'visit').map((s) => s.title));
+  assert.ok(others.every((v) => !TOWN_SIGHTS.some((x) => x.tags.name === v)), 'town sights only on the trip day');
+  const legs = trip.steps.filter((s) => s.leg);
+  assert.strictEqual(legs[0].title, 'Day trip to Hilltown');
+  assert.match(legs[0].leg.text, /Train or regional bus/);
+  assert.match(legs.at(-1).title, /^Back to Whitefield/);
+
+  const loaded = await loadDay(plan, 1);
+  assert.strictEqual(loaded.title, 'Day trip to Hilltown');
+  assert.ok(log.at(-1).includes('around:2200,13.30000,77.59000'), 'stops around the town');
+});
+
+test('a day trip needs a full day and a town that is not part of the city', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  const short = await planTrip({ ...TRIP, departureAt: '2027-03-04T20:00', prefs: [], dayTrip: 'Hilltown' });
+  assert.ok(short.warnings.some((w) => /No full day left for the day trip/.test(w)), short.warnings.join(' | '));
+  await assert.rejects(planTrip({ ...TRIP, prefs: [], dayTrip: 'Close', dayTripPoint: { lat: 12.99, lon: 77.6 } }), /only 2 km from Testcity/);
 });
