@@ -66,7 +66,9 @@
       <section class="panel">
         <h2><span class="step-no">1</span> <span data-i18n="ui.where">Where</span></h2>
         <label><span data-i18n="ui.destination">Destination</span>
-          <span class="field"><span class="field-icon">🌍</span><input name="destination" required data-i18n-ph="ui.destinationPh" placeholder="Lisbon, Portugal" autocomplete="off" autocapitalize="words" enterkeyhint="next"></span>
+          <span id="dest-country" class="country-chip" hidden></span>
+          <span class="field combo"><span class="field-icon">🌍</span><input id="destination" name="destination" data-i18n-ph="ui.destinationPh" placeholder="Lisbon, Portugal" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">
+            <ul id="dest-list" class="suggestions" hidden></ul></span>
         </label>
         <label><span data-i18n="ui.hotel">Hotel</span> <small data-i18n="ui.hotelHint">name, address, or just the area</small>
           <span class="field"><span class="field-icon">🏨</span><input name="hotel" required data-i18n-ph="ui.hotelPh" placeholder="Baixa" autocomplete="off" autocapitalize="words" enterkeyhint="next"></span>

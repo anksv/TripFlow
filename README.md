@@ -109,7 +109,11 @@ German one with the same placeholders. To add a language, add a list there and a
 
 ## What you enter
 
-- Destination city, and your hotel (its name, address, or just the area, e.g. "Baixa")
+- Destination city, and your hotel (its name, address, or just the area, e.g. "Baixa"). While you
+  type the destination, a dropdown suggests cities and countries: "ber" lists Berlin (Germany), Bern,
+  Bergen, Bermuda, Bergamo… Pick one with a tap, or with the arrow keys and Enter. Picking a country
+  (e.g. Germany) keeps it as a filter above the field, so the list then shows only its cities; ✕ or
+  Backspace removes it. You can still type any place without using the list.
 - When you arrive and leave, and whether at an airport, train station or bus station (optionally
   which one, e.g. "LIS" or "Santa Apolónia"; blank means the city's main one)
 - What you like: famous places only, museums & galleries, monuments & history, hidden gems, parks &
@@ -145,7 +149,8 @@ and timetable.
 
 ## How the plan is made
 
-1. **Geocoding** the city, hotel and hubs (OpenStreetMap Nominatim).
+1. **Geocoding** the city, hotel and hubs (OpenStreetMap Nominatim). A country alone is not enough
+   to plan from, so the page asks for a city in it.
 2. **Sights** within a radius of the city centre (half the city's size, 5–15 km), plus 5 km around
    the hotel when it is near or past the edge of that circle, from OpenStreetMap (Overpass): museums, galleries,
    castles and palaces, monuments, historic sites, viewpoints, parks, places of worship, markets,
@@ -174,7 +179,9 @@ and timetable.
 ## Map data
 
 Everything comes from free, public services, called directly from the visitor's browser:
-OpenStreetMap (Nominatim, Overpass, map tiles) and Wikidata. Each visitor's own connection fetches
+OpenStreetMap (Nominatim, Overpass, map tiles), Wikidata, and [Photon](https://photon.komoot.io) for
+the destination dropdown (Nominatim does not allow search-as-you-type). Photon answers in English or
+German with the page; when it is down, the destination is a plain text field. Each visitor's own connection fetches
 the data, so there is no shared server for the services to rate-limit. Answers are cached in the
 browser (Cache Storage) for 14 days, so the first plan for a city takes a minute or two and later
 ones are instant. Clear the site's data in the browser to re-fetch a city.
@@ -213,9 +220,11 @@ lib/transport.js       Walk / transit / taxi time estimates and nearest stops
 lib/planner.js         Day windows, clustering, routing (insertion + 2-opt), timeline
 lib/geo.js             Distances, dates and times
 lib/i18n.js            English and German texts, language choice
+lib/placeSearch.js     City and country suggestions as you type (Photon), ranked
 public/index.html      Page structure: hero, 3-step form, result area
 public/style.css       All styling (hero, form cards, timeline, map pins, mobile layout)
 public/app.js          Form, language and theme switches, install button, runs the planner, renders the plan and map
+public/placeSearch.js  The destination dropdown: keyboard, touch, country filter
 public/sw.js           Service worker: keeps the site's files for offline use
 public/manifest.webmanifest, public/icons/   Install-as-app name, colours and icons
 scripts/plan.js        Plan from the terminal (scripts/fileCache.js: data/cache/ on disk)

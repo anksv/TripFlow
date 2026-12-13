@@ -416,3 +416,32 @@ button, .chip, .pace label, a { touch-action: manipulation; }
   .links a, .leg a { padding: 4px 0; } /* bigger tap target */
   #map { height: 58vh; }
 }
+
+/* ---------- destination search dropdown ---------- */
+.combo { position: relative; }
+.suggestions {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none;
+  max-height: min(360px, 55vh); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+  font-weight: 400;
+}
+.suggestions[hidden] { display: none; }
+.suggestions li[role="option"] {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; min-height: 48px;
+}
+.suggestions li[aria-selected="true"], .suggestions li[role="option"]:hover { background: var(--accent-bg); }
+.suggestions .flag { font-size: 20px; line-height: 1; }
+.suggestions .text { display: grid; min-width: 0; }
+.suggestions b { font-size: 15px; color: var(--ink); }
+.suggestions small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggestions .kind { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--brand); white-space: nowrap; }
+.suggestions .note { padding: 10px; color: var(--muted); font-size: 13px; }
+.country-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 4px 6px 4px 10px; border-radius: 999px;
+  background: var(--chip-on-bg); color: var(--chip-on-ink); font-size: 13px; font-weight: 600;
+}
+.country-chip[hidden] { display: none; }
+.country-chip button {
+  display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, .18); color: inherit; font-size: 11px;
+}

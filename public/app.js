@@ -9,6 +9,7 @@ import { configure } from './lib/osm.js';
 import { PREFERENCES } from './lib/places.js';
 import { browserCache } from './lib/browserCache.js';
 import { t, setLanguage, language, pickLanguage, LANGUAGES } from './lib/i18n.js';
+import { attachPlaceSearch } from './placeSearch.js';
 
 const params = new URLSearchParams(location.search);
 configure({
@@ -18,6 +19,7 @@ configure({
 const PLAN_OPTIONS = { searchRadiusKm: Number(params.get('radius')) || undefined };
 
 const form = document.getElementById('trip');
+const destSearch = attachPlaceSearch(form.elements.destination, document.getElementById('dest-list'), document.getElementById('dest-country'));
 const errorEl = document.getElementById('error');
 const result = document.getElementById('result');
 const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', travel: '➜', visit: '📍', lunch: '🍽️', dinner: '🍷', nightlife: '🌙', note: 'ℹ️' };
@@ -63,6 +65,7 @@ function initPrefs() {
 function formData() {
   const data = Object.fromEntries(new FormData(form));
   data.prefs = [...form.querySelectorAll('input[name=prefs]:checked')].map((i) => i.value);
+  data.destination = destSearch.value();
   return data;
 }
 
@@ -286,6 +289,7 @@ function applyLanguage(lang) {
     b.title = LANGUAGES[b.dataset.lang];
   }
   renderPrefs(new Set(formData().prefs));
+  destSearch.relabel();
   updateDaysHint();
   applyTheme(root.dataset.theme || 'light');
   if (plan && !result.hidden) renderPlan({ scroll: false });
