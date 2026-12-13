@@ -255,10 +255,10 @@ function attachHotelSearch(input, list, destination) {
     },
     blocked: () => (destination.value() ? null : t('ui.destinationFirst')),
     row: (s) => ({
-      icon: s.kind === 'stay' ? '🏨' : '📍',
+      icon: { stay: '🏨', station: '🚉' }[s.kind] || '📍',
       title: s.name,
       sub: s.detail,
-      badge: s.kind === 'area' ? t('ui.area') : null,
+      badge: { area: t('ui.area'), station: t('ui.station') }[s.kind] || null,
     }),
     choose(s) {
       picked = { name: s.name, lat: s.lat, lon: s.lon };

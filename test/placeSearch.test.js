@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { rank, toPlace, rankNearby, toSpot } from '../lib/placeSearch.js';
+import { rank, toPlace, rankNearby, toSpot, stationQuery } from '../lib/placeSearch.js';
 
 const f = (name, type, osm, country, cc, state) => ({ properties: { name, type, osm_value: osm, country, countrycode: cc, state } });
 
@@ -45,4 +45,24 @@ test('hotel search keeps hotels and areas, drops shops, merges a hotel mapped tw
   const out = rankNearby(photon).map((s) => `${s.kind}:${s.name}`);
   assert.deepStrictEqual(out, ['stay:Hotel Tivoli', 'stay:Hotel Tivoli Oriente', 'area:Baixa', 'area:Tivolibairro']);
   assert.strictEqual(rankNearby(photon)[0].detail, 'Avenida da Liberdade 185, Santo António, Lisbon');
+});
+
+test('station words alone ask for the city\'s stations; a station name is searched as typed', () => {
+  assert.deepStrictEqual(stationQuery('Rome Train station', 'Rome'), { generic: true, bus: false });
+  assert.deepStrictEqual(stationQuery('Hauptbahnhof', 'Berlin'), { generic: true, bus: false });
+  assert.deepStrictEqual(stationQuery('ZOB', 'Hamburg'), { generic: true, bus: true });
+  assert.deepStrictEqual(stationQuery('Estación central', 'Madrid'), { generic: true, bus: false });
+  assert.strictEqual(stationQuery('tiburtina station', 'Rome').generic, false);
+  assert.strictEqual(stationQuery('termini', 'Rome'), null);
+});
+
+test('stations are suggested, and a train and bus station in one spot show once', () => {
+  const f = (name, key, value, lon, lat, extra = {}) => ({ geometry: { coordinates: [lon, lat] }, properties: { name, osm_key: key, osm_value: value, city: 'Rome', ...extra } });
+  const spots = [
+    f('Roma Tiburtina', 'railway', 'station', 12.5316, 41.9112, { street: 'Circonvallazione' }),
+    f('Tiburtina', 'amenity', 'bus_station', 12.5318, 41.9113),
+    f('Hotel Tiburtina', 'tourism', 'hotel', 12.53, 41.91),
+    f('Platform 3', 'railway', 'platform', 12.5316, 41.9112),
+  ].map(toSpot);
+  assert.deepStrictEqual(rankNearby(spots).map((s) => `${s.kind}:${s.name}`), ['station:Roma Tiburtina', 'stay:Hotel Tiburtina']);
 });
