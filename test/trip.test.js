@@ -32,11 +32,17 @@ const STOPS = [
   el(103, 12.952, 77.586, { name: 'South', railway: 'station', station: 'subway' }),
 ];
 
-function nominatim(q) {
+function nominatim(q, bounded) {
   const hit = (name, p, extra = {}) => [{ name, display_name: `${name}, Test`, lat: String(p.lat), lon: String(p.lon), category: 'place', type: 'x', ...extra }];
   if (/whitefield/i.test(q)) return hit('Whitefield', HOTEL);
-  if (/airport/i.test(q)) return hit('City Airport', AIRPORT);
+  // Like "Rome Train station": nothing with the city name, a namesake far away without it.
+  if (/train station hotel/i.test(q)) {
+    if (/testcity/i.test(q)) return [];
+    return bounded ? hit('Central Station Hotel', { lat: 12.977, lon: 77.571 }) : hit('Shuttle to Train Station Hotel', { lat: 13.5, lon: 77.1 });
+  }
+  if (/faraway inn/i.test(q)) return bounded ? [] : hit('Faraway Inn', { lat: 14.5, lon: 76 });
   if (/emptytown/i.test(q)) return hit('Emptytown', { lat: 10, lon: 70 }, { boundingbox: ['9.9', '10.1', '69.9', '70.1'] });
+  if (/airport/i.test(q)) return hit('City Airport', AIRPORT);
   return hit('Testcity', CENTRE, { boundingbox: ['12.75', '13.2', '77.35', '77.85'] });
 }
 
@@ -44,7 +50,7 @@ function stubFetch(log) {
   return async (url, init = {}) => {
     const u = String(url);
     const json = (v) => new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } });
-    if (u.includes('nominatim')) return json(nominatim(new URL(u).searchParams.get('q')));
+    if (u.includes('nominatim')) return json(nominatim(new URL(u).searchParams.get('q'), new URL(u).searchParams.get('bounded') === '1'));
     if (u.includes('wikidata')) {
       const ids = new URL(u).searchParams.get('ids').split('|');
       const sitelinks = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`l${i}wiki`, {}]));
@@ -84,7 +90,7 @@ test('no sights at all gives a clear warning instead of silent empty days', asyn
     if (u.includes('nominatim') || u.includes('wikidata')) return stubFetch([])(url, init);
     return new Response(JSON.stringify({ elements: [] }));
   });
-  const plan = await planTrip({ ...TRIP, destination: 'Emptytown', prefs: [] });
+  const plan = await planTrip({ ...TRIP, destination: 'Emptytown', hotel: 'Emptytown Inn', prefs: [] });
   assert.ok(plan.warnings.some((w) => /No sights found/.test(w)), plan.warnings.join(' | '));
 });
 
@@ -146,4 +152,22 @@ test('a day is loaded on its own: real stops, re-routed, with restaurants', asyn
   // The arrival day also looks for stops around the airport.
   await loadDay(plan, 0);
   assert.ok(log.at(-1).includes('around:2200,13.20000,77.71000'));
+});
+
+test('a typed hotel is looked up near the city, not at a namesake far away', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  const plan = await planTrip({ ...TRIP, hotel: 'Train Station Hotel', prefs: [] });
+  assert.deepStrictEqual([plan.hotel.lat, plan.hotel.lon], [12.977, 77.571]);
+  assert.ok(!plan.warnings.some((w) => /km from the centre/.test(w)), plan.warnings.join(' | '));
+});
+
+test('a hotel found only far from the city is refused with a clear message', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  await assert.rejects(planTrip({ ...TRIP, hotel: 'Faraway Inn', prefs: [] }), /could not find "Faraway Inn" in or near Testcity/);
+});
+
+test('a hotel well outside the centre gets a warning', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  const plan = await planTrip({ ...TRIP, prefs: [] }); // Whitefield, ~18 km out
+  assert.ok(plan.warnings.some((w) => /18 km from the centre of Testcity \(Whitefield, Test\)/.test(w)), plan.warnings.join(' | '));
 });

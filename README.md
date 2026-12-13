@@ -196,7 +196,12 @@ and timetable.
 ## How the plan is made
 
 1. **Geocoding** the city, hotel and hubs (OpenStreetMap Nominatim). A country alone is not enough
-   to plan from, so the page asks for a city in it.
+   to plan from, so the page asks for a city in it. A typed hotel is looked up with the city's name
+   added, then on its own but only within 30 km of the city (150 km for an airport or station); if
+   nothing is found that close, the page says so instead of using a namesake elsewhere ("Rome Train
+   station" once became a shuttle-bus stop in Civitavecchia, 62 km away, and left no time for
+   sights). A hotel more than 15 km from the centre is used, with a warning that the days will
+   start and end with a long trip.
 2. **Sights** within a radius of the city centre (half the city's size, 5–15 km), plus 5 km around
    the hotel when it is near or past the edge of that circle, from OpenStreetMap (Overpass):
    museums, galleries, castles and palaces, monuments, historic sites, viewpoints, parks, places of
@@ -219,7 +224,8 @@ and timetable.
 6. **Travel times** (`lib/transport.js`): under 1.2 km you walk; otherwise the best of metro/train,
    tram or bus with a stop within ~900 m of both ends (2 km at an airport/station), estimated from
    distance, typical speed, waiting and walking to the stops. No stop nearby and too far to walk: taxi.
-   Steps 4–5 first run with a rough ride time (20 km/h plus 16 min walking and waiting); each day
+   Steps 4–5 first run with a rough ride time (16 min walking and waiting, 20 km/h for the first
+   6 km, regional-train speed of 50 km/h beyond that); each day
    is routed again with real stops when it is loaded (`loadDay` in `lib/trip.js`).
 7. **Restaurants** within 800 m of each lunch spot and 1.2 km of the hotel for dinner (bars and
    clubs within 1.5 km for "Nightlife"), preferring places open at that time, with a listed cuisine,
