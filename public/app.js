@@ -118,10 +118,10 @@ async function runPlan(data, { scroll = true, message = t('ui.starting') } = {})
     try { localStorage.setItem(LAST_PLAN, JSON.stringify(plan)); } catch { /* too big or blocked: fine */ }
     renderPlan({ scroll });
   } catch (err) {
-    console.error(err);
-    errorEl.textContent = err instanceof InputError
-      ? err.message
-      : t('ui.mapError', { error: err.message });
+    console.error(err); // the technical reason (which server, which status) stays in the console
+    errorEl.textContent = err instanceof InputError ? err.message
+      : navigator.onLine === false ? t('ui.offline')
+        : t('ui.busy'); // Overpass, Nominatim or Wikidata overloaded, rate-limited or timed out
     if (plan) result.hidden = false; // keep showing the plan we had
   } finally {
     loading.hidden = true;
