@@ -1,4 +1,4 @@
-// PlanYourTrip front end: the whole planner runs here in the browser (lib/), so the site is static
+// TripFlow front end: the whole planner runs here in the browser (lib/), so the site is static
 // and can be hosted anywhere, e.g. GitHub Pages.
 //
 // Optional URL parameters: ?overpass=<endpoint>[,<endpoint>...] to use other Overpass servers,
@@ -26,9 +26,18 @@ const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', tr
 const MODE = { walk: '🚶', rail: '🚇', tram: '🚊', bus: '🚌', taxi: '🚕' };
 const COLORS = ['#ff6b4a', '#2563eb', '#0f9d8a', '#a855f7', '#e11d74', '#d97706', '#0891b2'];
 const PREF_ICONS = { famous: '⭐', museums: '🏛️', history: '🏰', hidden: '💎', nature: '🌳', religious: '⛪', markets: '🧺', nightlife: '🍸' };
-const LAST_PLAN = 'planyourtrip:lastPlan';
-const STORE = 'planyourtrip:form';
-const LANG_KEY = 'planyourtrip:lang';
+const LAST_PLAN = 'tripflow:lastPlan';
+const STORE = 'tripflow:form';
+const LANG_KEY = 'tripflow:lang';
+
+// The app was called PlanYourTrip: carry what visitors saved under the old names over, once.
+try {
+  for (const key of ['lastPlan', 'form', 'lang', 'theme', 'iosHintClosed']) {
+    const old = localStorage.getItem(`planyourtrip:${key}`);
+    if (old !== null && localStorage.getItem(`tripflow:${key}`) === null) localStorage.setItem(`tripflow:${key}`, old);
+    localStorage.removeItem(`planyourtrip:${key}`);
+  }
+} catch { /* storage blocked */ }
 
 let map;
 let layer;
@@ -243,7 +252,7 @@ function drawMap(day, color) {
 
 // ---------- theme ----------
 
-const THEME_KEY = 'planyourtrip:theme';
+const THEME_KEY = 'tripflow:theme';
 const toggle = document.getElementById('theme-toggle');
 
 function applyTheme(theme) {
@@ -279,6 +288,7 @@ function applyLanguage(lang) {
   setLanguage(lang);
   const root = document.documentElement;
   root.lang = language();
+  document.title = t('ui.title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml); // our own texts only
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
@@ -339,7 +349,7 @@ installBtn.addEventListener('click', async () => {
 });
 window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
 
-const IOS_HINT = 'planyourtrip:iosHintClosed';
+const IOS_HINT = 'tripflow:iosHintClosed';
 const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const iosHint = document.getElementById('ios-install');

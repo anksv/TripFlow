@@ -5,7 +5,7 @@
 // - Leaflet and the fonts from their CDNs: cache first (they never change at a given version).
 // - Map data and tiles are not touched here; the planner caches map data itself (lib/browserCache.js).
 
-const SHELL = 'planyourtrip-shell-v4';
+const SHELL = 'tripflow-shell-v5';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'placeSearch.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -23,7 +23,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key.startsWith('planyourtrip-shell-') && key !== SHELL) await caches.delete(key);
+      // Older versions, including those from when the app was called PlanYourTrip.
+      if ((key.startsWith('tripflow-shell-') || key.startsWith('planyourtrip-shell-')) && key !== SHELL) await caches.delete(key);
     }
     await self.clients.claim();
   })());

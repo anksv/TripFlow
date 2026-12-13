@@ -1,8 +1,12 @@
 {
-  "appId": "io.github.anksv.planyourtrip",
-  "appName": "PlanYourTrip",
+  "appId": "io.github.anksv.tripflow",
+  "appName": "TripFlow",
   "webDir": "www",
   "backgroundColor": "#0b1f3a",
-  "android": { "allowMixedContent": false },
-  "ios": { "contentInset": "never" }
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
 }

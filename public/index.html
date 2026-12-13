@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" data-i18n-content="ui.description" content="Plan a city trip day by day: sights in the best order by opening hours, public transport between them, lunch spots, and airport transfers.">
-  <title>PlanYourTrip</title>
+  <title>TripFlow · Every day of your trip, in the right order</title>
+  <!-- Link previews (WhatsApp, Slack, social media) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TripFlow">
+  <meta property="og:title" content="TripFlow · Every day of your trip, in the right order">
+  <meta property="og:description" content="Pick a city and what you love. Get every day planned: sights by opening hours, the metro to take, lunch spots, and the way back to the airport.">
+  <meta property="og:image" content="https://anksv.github.io/TripFlow/icons/icon-512.png">
+  <meta name="twitter:card" content="summary">
   <!-- Installable app (Add to Home Screen) -->
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b1f3a">
@@ -13,12 +20,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="PlanYourTrip">
+  <meta name="apple-mobile-web-app-title" content="TripFlow">
   <script>
     // Set the theme before the page paints, so it never flashes the wrong one.
     (() => {
       let saved = null;
-      try { saved = localStorage.getItem('planyourtrip:theme'); } catch { /* storage blocked */ }
+      try { saved = localStorage.getItem('tripflow:theme') || localStorage.getItem('planyourtrip:theme'); } catch { /* storage blocked */ }
       const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       // Installed app (Home Screen / Android app): no browser bar, so leave room for the status bar.
@@ -38,7 +45,7 @@
       <path d="M-20 260 C 200 120, 380 300, 600 170 S 980 40, 1220 110" />
       <circle cx="600" cy="170" r="6" /><circle cx="300" cy="215" r="5" /><circle cx="930" cy="80" r="5" />
     </svg>
-    <nav class="brand"><span class="logo">✈︎</span> <span class="brand-name">PlanYourTrip</span>
+    <nav class="brand"><span class="logo">✈︎</span> <span class="brand-name">TripFlow</span>
       <span class="nav-tools">
         <button type="button" id="install" class="pill-btn" hidden><span aria-hidden="true">⬇︎</span> <span data-i18n="ui.install">Install app</span></button>
         <span class="lang-switch" role="group" data-i18n-aria="ui.language" aria-label="Language">
@@ -50,7 +57,7 @@
       </span>
     </nav>
     <div class="hero-copy">
-      <h1 data-i18n-html="ui.heroTitle">Your days, <em>beautifully</em> planned.</h1>
+      <h1 data-i18n-html="ui.heroTitle">Every day of your trip, <em>in the right order</em>.</h1>
       <p data-i18n="ui.heroText">Pick a city and what you love. Get every day mapped out: sights in the best order by opening
         hours, the metro to take, where to have lunch, and how to get back to the airport on time.</p>
     </div>

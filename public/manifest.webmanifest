@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "PlanYourTrip",
-  "short_name": "PlanYourTrip",
-  "description": "Plan a city trip day by day: sights in the best order, public transport, lunch spots and airport transfers. / Städtereisen Tag für Tag planen.",
+  "name": "TripFlow",
+  "short_name": "TripFlow",
+  "description": "Every day of your trip, in the right order: sights by opening hours, public transport, lunch spots and airport transfers. / Jeder Tag deiner Reise, in der richtigen Reihenfolge.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

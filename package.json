@@ -1,7 +1,7 @@
 {
-  "name": "planyourtrip",
+  "name": "tripflow",
   "version": "0.1.0",
-  "description": "Plan a day-by-day city itinerary: sights ordered by opening hours and travel time, lunch stops, public transport, airport/station transfers",
+  "description": "TripFlow: every day of your trip, in the right order. Day-by-day city itineraries with sights ordered by opening hours and travel time, lunch stops, public transport and airport/station transfers",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,14 +1,19 @@
-# PlanYourTrip
+# TripFlow
 
-Plan a city trip day by day: which sights to see, in what order, how to get between them by public
+**Every day of your trip, in the right order.**
+*Jeder Tag deiner Reise, in der richtigen Reihenfolge.*
+
+TripFlow plans a city trip day by day: which sights to see, in what order, how to get between them by public
 transport, where to have lunch, and how to get from the airport or station to the hotel and back.
 
-**Live:** https://anksv.github.io/PlanYourTrip/ (GitHub Pages, see [Deploy](#deploy)). It is a
+**Live:** https://anksv.github.io/TripFlow/ (GitHub Pages, see [Deploy](#deploy)). It is a
 static site: the whole planner runs in the browser, so hosting is free and there is no server to run.
 
 It works in any modern browser on a computer, an Android phone or an iPhone, can be installed on the
 phone's home screen like an app, and can be built into real Android and iOS apps. The page is in
 **English and German**.
+
+The app was called PlanYourTrip before; see [Renamed from PlanYourTrip](#renamed-from-planyourtrip).
 
 ## Run locally
 
@@ -40,7 +45,7 @@ where `trip.json` holds the form's fields, e.g. `{"destination": "Lisbon, Portug
 
 ## Deploy
 
-The site is on **GitHub Pages** at https://anksv.github.io/PlanYourTrip/. Every push to `main` runs
+The site is on **GitHub Pages** at https://anksv.github.io/TripFlow/. Every push to `main` runs
 the tests and publishes it with GitHub Actions (`.github/workflows/pages.yml`), which builds the site
 with `node scripts/build-web.js _site` (`public/` becomes the site root, `lib/` goes under `lib/`).
 A deploy takes about half a minute; the Actions tab shows its progress, and you can also run the
@@ -53,6 +58,14 @@ static host or a subfolder.
 
 After a deploy, a phone that has the app installed picks up the new version the next time it opens
 the app online.
+
+## Renamed from PlanYourTrip
+
+The app and the repository were called PlanYourTrip until December 2026. The old address,
+`https://anksv.github.io/PlanYourTrip/`, no longer works (GitHub does not forward GitHub Pages
+addresses after a rename): share the new one, and on a phone that had the old app installed, remove
+it and install it again from https://anksv.github.io/TripFlow/. `git` commands to the old repository
+URL are still forwarded by GitHub.
 
 ## Phones: browser, home-screen app, store app
 
@@ -74,7 +87,7 @@ when you open it (map tiles and new plans need a connection).
 
 **As an app in the Play Store / App Store** (optional). The same site can be wrapped into native
 apps with [Capacitor](https://capacitorjs.com); `capacitor.config.json` is ready (app id
-`io.github.anksv.planyourtrip`, web folder `www/`). This needs Android Studio for Android, and a Mac
+`io.github.anksv.tripflow`, web folder `www/`). This needs Android Studio for Android, and a Mac
 with Xcode for iOS:
 
 ```bash
@@ -203,7 +216,7 @@ All optional. In the browser, as URL parameters:
 | `overpass` | public servers | Overpass endpoint(s), comma-separated, tried in order |
 | `radius` | half the city's size, 5–15 km | How far from the centre sights are searched (km) |
 
-e.g. `https://anksv.github.io/PlanYourTrip/?radius=8`. For `npm start`: `PORT`, `NO_OPEN`. For
+e.g. `https://anksv.github.io/TripFlow/?radius=8`. For `npm start`: `PORT`, `NO_OPEN`. For
 `scripts/plan.js`: `OVERPASS_URL`, `SEARCH_RADIUS_KM` and `PLAN_LANG` (environment variables).
 
 ## Project layout

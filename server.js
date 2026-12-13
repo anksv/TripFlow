@@ -27,7 +27,7 @@ http.createServer((req, res) => {
   });
 }).listen(PORT, () => {
   const target = `http://localhost:${PORT}`;
-  console.log(`PlanYourTrip running at ${target}`);
+  console.log(`TripFlow running at ${target}`);
   const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start ""' : 'xdg-open';
   if (!process.env.NO_OPEN) exec(`${opener} ${target}`);
 });
