@@ -28,11 +28,7 @@ jobs:
         run: npm test
       - name: Assemble site
         # Same layout as `npm start` serves locally: public/ at the root, lib/ under lib/.
-        run: |
-          mkdir _site
-          cp -R public/. _site/
-          cp -R lib _site/lib
-          touch _site/.nojekyll
+        run: node scripts/build-web.js _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
